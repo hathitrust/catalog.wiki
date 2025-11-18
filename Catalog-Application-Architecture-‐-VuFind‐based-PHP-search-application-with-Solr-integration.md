@@ -1268,7 +1268,7 @@ $interface->assign('my_var', $value);
     │  Solr   │   │ MySQL  │   │ Shibbo-│
     │ Cluster │   │Sessions│   │ leth   │
     └─────────┘   └────────┘   │  SSO   │
-                                └────────┘
+                               └────────┘
 ```
 
 ---
@@ -1277,7 +1277,7 @@ $interface->assign('my_var', $value);
 
 - **HathiTrust:** Digital library preserving millions of digitized books
 - **ETAS:** Emergency Temporary Access Service (expanded access during COVID-19)
-- **VuFind:** Open-source library discovery interface
+- **VuFind:** Open-source library discovery interface - [VuFind-](https://vufind.org/vufind/)
 - **Solr:** Apache Solr search platform
 - **Shibboleth:** SAML-based SSO authentication system
 - **Project UNICORN:** HathiTrust's research interface
@@ -1285,7 +1285,4 @@ $interface->assign('my_var', $value);
 
 ---
 
-**END OF DOCUMENTATION**
-
-For questions or updates, contact the HathiTrust development team.
 
