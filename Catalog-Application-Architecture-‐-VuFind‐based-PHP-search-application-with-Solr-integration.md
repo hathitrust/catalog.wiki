@@ -1,0 +1,1291 @@
+# HathiTrust Catalog Application Lifecycle Documentation
+
+**Version:** 1.0
+**Date:** November 17, 2025
+**Application:** HathiTrust Digital Library Catalog (VuFind-based)
+
+---
+
+## Table of Contents
+
+1. [Architecture Overview](#architecture-overview)
+2. [Application Lifecycle](#application-lifecycle)
+3. [Request Flow](#request-flow)
+4. [Business Rules & Logic](#business-rules--logic)
+5. [Core Components](#core-components)
+6. [Data Flow & Integrations](#data-flow--integrations)
+7. [Session & Authentication](#session--authentication)
+8. [Module & Action Routing](#module--action-routing)
+
+---
+
+## Architecture Overview
+
+### System Type
+- **Framework:** [VuFind-](https://vufind.org/vufind/) (Villanova University Find) - PHP search framework
+- **Pattern:** Front Controller + Module/Action MVC
+- **Primary Purpose:** Digital library catalog search interface for HathiTrust
+- **Search Engine:** Apache Solr
+- **Template Engine:** Smarty 2/3
+- **Session Management:** Custom database-backed sessions (DSession)
+
+### Technology Stack
+```
+┌─────────────────────────────────────────┐
+│         User Browser (HTTP/HTTPS)       │
+└────────────────┬────────────────────────┘
+                 │
+┌────────────────▼────────────────────────┐
+│         Nginx (Reverse Proxy)           │
+└────────────────┬────────────────────────┘
+                 │
+┌────────────────▼────────────────────────┐
+│       PHP 7.4 + PHP-FPM                 │
+│    ┌─────────────────────────────┐      │
+│    │    index.php (Entry Point)  │      │
+│    │    ├─ Module/Action Router  │      │
+│    │    ├─ Services Layer         │      │
+│    │    └─ System Classes (sys/)  │      │
+│    └─────────────────────────────┘      │
+└────────────────┬────────────────────────┘
+                 │
+    ┌────────────┼────────────┐
+    │            │            │
+┌───▼──────┐ ┌──▼──────┐ ┌──▼────────┐
+│  Solr    │ │  MySQL  │ │  GeoIP    │
+│ (Search) │ │(Session)│ │(Location) │
+└──────────┘ └─────────┘ └───────────┘
+```
+
+---
+
+## Application Lifecycle
+
+### Phase 1: Bootstrap & Initialization
+
+**Entry Point:** `index.php` (line 1)
+
+#### Step 1.1: Environment Setup
+```php
+// index.php lines 21-27
+ini_set('date.timezone', 'America/Detroit');
+require_once 'PEAR.php';
+// Load core system libraries
+```
+
+**Purpose:** Initialize the PHP environment and load PEAR. PEAR is a framework and distribution system for reusable PHP components.
+
+#### Step 1.2: Core Library Loading
+```php
+// index.php lines 29-39
+require_once 'sys/Interface.php';      // Smarty templating
+require_once 'sys/User.php';           // User management
+require_once 'sys/Translator.php';     // i18n support - process to easily adapt to various languages and regions.
+require_once 'sys/VFSession.php';      // Session management
+require_once 'sys/VFUser.php';         // User singleton - access User object to coordinate actions across the system
+require_once 'sys/HTStatus.php';       // HathiTrust auth status
+require_once 'services/Record/RecordUtils.php';
+require_once 'services/Search/SearchStructure.php';
+require_once 'sys/SolrConnection.php'; // Solr client
+require_once 'sys/Solr.php';           // Solr interface
+require_once 'sys/GeoIP.php';          // Geo-location
+```
+
+**Purpose:** Load all required system classes before execution
+
+#### Step 1.3: Autoloader Registration
+```php
+// index.php lines 42-45
+function sample_autoloader($class) {
+  require str_replace('_', '/', $class) . '.php';
+}
+spl_autoload_register('sample_autoloader');
+```
+
+**Purpose:** Auto-load classes following PEAR naming convention (Underscore_To_Path)
+
+#### Step 1.4: Error Handling Setup
+```php
+// index.php line 48
+PEAR::setErrorHandling(PEAR_ERROR_CALLBACK, 'handlePEARError');
+```
+
+**Purpose:** Global error handler for PEAR errors → displays error template
+
+---
+
+### Phase 2: Configuration Loading
+
+#### Step 2.1: Base Configuration
+```php
+// index.php line 57
+$configArray = parse_ini_file('conf/config.ini', true);
+```
+
+**Files Loaded:**
+- `conf/config.ini` - Main configuration (sections: Site, System, Index, OpenURL, GeoIP, etc.)
+
+#### Step 2.2: Host-Specific Configuration
+```php
+// index.php lines 59-71
+$hn = $_SERVER['HTTP_HOST'];
+if (isset($configArray[$hn])) {
+  foreach ($configArray[$hn] as $key => $val) {
+    $configArray['Site'][$key] = $val;
+  }
+}
+```
+
+**Business Rule:** Configuration overrides based on hostname
+- Allows different settings for different domains pointing to the same codebase
+- Example: `catalog.hathitrust.org` vs `test.catalog.hathitrust.org`
+
+#### Step 2.3: Theme Override
+```php
+// index.php lines 73-75
+if (isset($_GET['skin']) && ($_GET['skin'] == 'alicorn')) {
+  $configArray['Site']['theme'] = 'alicorn';
+}
+```
+
+**Business Rule:** Allow theme switching via URL parameter for testing
+
+---
+
+### Phase 3: Session & User Initialization
+
+#### Step 3.1: Session Creation
+```php
+// index.php line 77
+$session = VFSession::instance();
+```
+
+**What Happens:**
+1. `VFSession::instance()` (sys/VFSession.php:28)
+2. Loads auth specs from `config/authspecs.yaml` via `AuthSpecs::singleton()`
+3. Calls parent `DSession::singleton()` with cookie/DB config
+4. `DSession` (sys/DSession.php):
+   - Checks for existing session cookie
+   - If exists: loads session data from MySQL
+   - If not: creates a new session with UUID, stores in the database
+   - Sets session cookie: `htcatalog` with HttpOnly flag
+
+**Database Table:** `sessions`
+```sql
+CREATE TABLE sessions (
+  id VARCHAR(255),
+  cookie VARCHAR(255),
+  expires INT,
+  data TEXT
+);
+```
+
+#### Step 3.2: User Initialization
+```php
+// index.php line 78
+$user = VFUser::singleton();
+```
+
+**What Happens:**
+- Returns `NULL` (VFUser is not used for HathiTrust per sys/VFUser.php:4)
+- Kept for backward compatibility
+
+---
+
+### Phase 4: Application Context Setup
+
+#### Step 4.1: Interface (Templating) Setup
+```php
+// index.php lines 82-88
+$authspecs = AuthSpecs::singleton();
+$interface = new UInterface();
+$interface->assign('machine', $_SERVER['SERVER_ADDR']);
+$interface->assign('session', $session);
+$interface->assign('regular_url', ...);
+```
+
+**UInterface (sys/Interface.php:24):**
+- Extends the Smarty template engine
+- Sets up template directories based on theme
+- Registers custom template functions: `translate`, `char`
+- Assigns global variables (site config, paths, session)
+- Loads Firebird manifest (if available)
+
+---
+
+### Phase 5: Geographic Location Detection
+
+```php
+// index.php lines 95-104
+if (!$session->is_set('country')) {
+  $geoip = new GeoIP($configArray['GeoIP']['path']);
+  $country = $geoip->ip_to_iso($_SERVER['REMOTE_ADDR']);
+  $session->set('country', $country);
+  if ($country == 'US') {
+    $session->set('inUSA', true);
+  } else {
+    $session->set('inUSA', false);
+  }
+}
+```
+
+**Business Rule: Geographic Access Control**
+- **Purpose:** HathiTrust has different access rights for USA vs international users
+- Uses MaxMind GeoIP database
+- Stores in session (only checked once per session)
+- Can be overridden via `?intl=true` or `?intl=false` parameter
+
+**Why This Matters:**
+- Copyright restrictions differ by country
+- Full-text access varies by location
+- Affects search result filtering
+
+---
+
+### Phase 6: HathiTrust Authentication Status
+
+```php
+// index.php lines 121-127
+$htstatus = new HTStatus();
+if (isset($_REQUEST['etas'])) {
+  $htstatus->fakefill($_REQUEST['etas']);
+}
+if (isset($_REQUEST['metas'])) {
+  $htstatus->fakefill_mapped($_REQUEST['metas']);
+}
+```
+
+**HTStatus (sys/HTStatus.php):**
+- Reads authentication from `HTstatus` cookie (set by Shibboleth/SSO)
+- Contains institution affiliation, access level, and emergency access flags
+
+**Cookie Structure (JSON):**
+```json
+{
+  "institution_code": "ins_code",
+  "auth_type": "Shibboleth",
+  "displayName": "user_name",
+  "affiliation": "member",
+  "institution_name": "Member Institution Name",
+  "u": "user_name@ins_code.edu",
+  "r": ["role1", "role2"],
+  "x": 0,  // emergency access flag
+  "providerName": "Member Institution Name",
+  "mapped_institution_code": "ins_code"
+}
+```
+
+**Debug Parameters:**
+- `?etas=instcode` - Fake institution code for testing
+- `?metas=instcode` - Fake mapped institution for testing
+
+---
+
+### Phase 7: System Availability Check
+
+```php
+// index.php lines 139-142
+if (!$configArray['System']['available']) {
+    $interface->display('unavailable.tpl');
+    exit();
+}
+```
+
+**Business Rule:** Maintenance mode
+- If `System.available = false` in config, show maintenance page
+- Prevents any further processing
+
+---
+
+### Phase 8: Solr Configuration
+
+```php
+// index.php lines 148-151
+if (isset($configArray['Index']['urlFile'])) {
+  $configSolrURL = parse_ini_file("conf/" . $configArray['Index']['urlFile']);
+  $configArray['Index']['url'] = $configSolrURL['url'];
+}
+```
+
+**Purpose:** Dynamic Solr URL configuration
+- Allows a separate file for Solr URL (security/deployment)
+- Overrides `Index.url` from main config
+
+---
+
+### Phase 9: HathiTrust Collections Loading
+
+```php
+// index.php line 157
+$HT_COLLECTIONS = eval(file_get_contents($configArray['Site']['facetDir'] . '/ht_collections.php'));
+```
+
+**Purpose:** Load HathiTrust collection metadata
+- Used for faceting and filtering
+- Maps collection IDs to human-readable names
+
+---
+
+### Phase 10: Internationalization (i18n)
+
+```php
+// index.php lines 162-169
+if (isset($_POST['mylang'])) {
+    $language = $_POST['mylang'];
+    setcookie('language', $language, null, '/');
+} else {
+    $language = (isset($_COOKIE['language'])) ? $_COOKIE['language'] : $configArray['Site']['language'];
+}
+$translator = new I18N_Translator('lang', $language);
+setlocale(LC_MONETARY, $configArray['Site']['locale']);
+```
+
+**Language Selection Priority:**
+1. POST parameter `mylang`
+2. Cookie `language`
+3. Default from config
+
+**Supported:** Multiple languages via translation files in `lang/` directory
+
+---
+
+### Phase 11: Security - XSS Prevention
+
+```php
+// index.php lines 215-226
+foreach ($_REQUEST as $key => $val) {
+  unset($_REQUEST[$key]);
+  $key = preg_replace('/>/', '', $key);
+  if (is_array($val)) {
+    foreach ($val as $index => $v) {
+      $val[$index] = preg_replace('/>/', '', $v);
+    }
+  } else {
+    $val = preg_replace('/>/', '', $val);
+  }
+  $_REQUEST[$key] = $val;
+}
+```
+
+**Security Rule:** Remove `>` character from all request parameters
+- Prevents basic XSS attacks
+- Applied globally to all GET/POST/COOKIE parameters
+- **Note:** Crude approach, should be replaced with proper input validation
+
+---
+
+### Phase 12: Full-Text Only Mode (Project UNICORN)
+
+```php
+// index.php lines 241-258
+if (isset($_REQUEST['ft']) && $_REQUEST['ft'] == 'ft') {
+  $interface->assign('is_fullview', true);
+  $htftonly = true;
+} else {
+  $_REQUEST['ft'] = '';
+  $interface->assign('is_fullview', false);
+  $htftonly = false;
+}
+
+if (isset($_REQUEST['setft'])) {
+  $session->set("htftonly", $htftonly);
+}
+
+if ($session->get('htftonly')) {
+  $interface->assign('check_ft_checkbox', true);
+}
+```
+
+**Business Logic: Full-Text Filtering**
+- **`?ft=ft`** - Current search is full-text only
+- **`?setft`** - Persist setting to session (sticky checkbox)
+- **Purpose:** Allow users to limit searches to full-view content only
+- Used by HathiTrust Research Center for accessible materials
+
+---
+
+### Phase 13: Search Type Mapping
+
+```php
+// index.php lines 267-288
+if (isset($_REQUEST['searchtype'])) {
+  $_REQUEST['type'] = $_REQUEST['searchtype'];
+  $interface->assign('searchtype', $_REQUEST['searchtype']);
+}
+
+$ss = new SearchStructure();
+if (count($ss->search) == 1) {
+    $interface->assign('lookfor', $ss->search[0][1]);
+    $interface->assign('type', $ss->search[0][0]);
+}
+```
+
+**Purpose:** Map external search parameters to internal format
+- `searchtype` parameter from Project UNICORN interface
+- `SearchStructure` parses complex search queries
+- Makes search parameters available to templates
+
+---
+
+### Phase 14: Module & Action Routing
+
+```php
+// index.php lines 296-298
+$module = 'Search';
+$module = (isset($_GET['module'])) ? $_GET['module'] : $module;
+$action = (isset($_GET['action'])) ? $_GET['action'] : 'Home';
+```
+
+**Routing Pattern:**
+```
+URL: /Search/Home?lookfor=test
+     └─────┘ └───┘
+     module  action
+
+Default: module=Search, action=Home
+```
+
+**Available Modules:**
+```
+services/
+├── Record/      # Individual record display
+│   ├── Home.php
+│   ├── AJAX.php
+│   ├── Export.php
+│   └── ...
+└── Search/      # Search functionality
+    ├── Home.php
+    ├── Advanced.php
+    ├── Reserves.php
+    └── ...
+```
+
+---
+
+### Phase 15: Global Template Variables
+
+```php
+// index.php lines 306-320
+$interface->assign('configArray', $configArray);
+$interface->assign('userLang', $language);
+$interface->assign('inst', $session->get('inst'));
+$interface->assign('path', $configArray['Site']['url']);
+$interface->assign('module', $module);
+$interface->assign('action', $action);
+$interface->assign('user', $user);
+$interface->assign('uuid', $session->uuid);
+$interface->assign('ru', new RecordUtils());
+$interface->assign('unicorn_root', $configArray['Site']['unicorn_root']);
+$interface->assign('handle_prefix', $configArray['Site']['handle_prefix']);
+```
+
+**Purpose:** Make key objects/data available to all templates
+- Configuration
+- Session data
+- Routing info
+- Utility objects (RecordUtils for record-specific logic)
+
+---
+
+### Phase 16: Controller Dispatch
+
+```php
+// index.php lines 327-337
+if (is_readable("services/$module/$action.php")) {
+    require_once "services/$module/$action.php";
+    if (class_exists($action)) {
+        $service = new $action();
+        $service->launch();
+    } else {
+        PEAR::raiseError(new PEAR_Error('Unknown Action'));
+    }
+} else {
+    PEAR::raiseError(new PEAR_Error("Cannot Load Action: module=$module, action=$action"));
+}
+```
+
+**Dispatch Logic:**
+1. Check if file exists: `services/{module}/{action}.php`
+2. Require the file
+3. Check if class `{action}` exists
+4. Instantiate class: `new {action}()`
+5. Call `launch()` method
+6. If error: show error template (404)
+
+**Example:**
+```
+URL: /Search/Home
+File: services/Search/Home.php
+Class: Home (extends Action)
+Method: Home->launch()
+```
+
+---
+
+## Request Flow
+
+### Typical Search Request Flow
+
+```
+1. User visits: /Search/Home?lookfor=science&type=AllFields
+
+2. BOOTSTRAP (index.php)
+   ├─ Load config
+   ├─ Initialize session (check cookie, load from DB)
+   ├─ Detect geolocation (USA vs international)
+   ├─ Load HT authentication status
+   ├─ Set up templating engine
+   └─ Route to module/action
+
+3. ROUTING
+   ├─ module = "Search"
+   ├─ action = "Home"
+   └─ Dispatch to services/Search/Home.php
+
+4. CONTROLLER (Home class)
+   ├─ setup()
+   │   ├─ Create SearchStructure (parses query)
+   │   └─ Connect to Solr (engine from config)
+   │
+   └─ launch()
+       ├─ Check if search parameters exist
+       ├─ Call search() method
+       │
+       └─ search()
+           ├─ Parse search parameters (lookfor, type, filters)
+           ├─ Apply business rules:
+           │   ├─ Geographic filters (USA vs international)
+           │   ├─ Institution-based access (from HTStatus)
+           │   ├─ Full-text only filter (if enabled)
+           │   └─ HathiTrust collection filters
+           │
+           ├─ Build Solr query
+           ├─ Execute search via Solr class
+           ├─ Process results:
+           │   ├─ Pagination
+           │   ├─ Facets
+           │   └─ Format records
+           │
+           ├─ Assign to template
+           └─ Display results template
+
+5. VIEW (Smarty Template)
+   ├─ Load layout.tpl (master template)
+   ├─ Include search results template
+   ├─ Render HTML
+   └─ Send to browser
+
+6. RESPONSE
+   └─ HTML page with search results
+```
+
+---
+
+## Business Rules & Logic
+
+### 1. Access Control Rules
+
+#### Geographic Access
+```php
+// Applied in: sys/Solr.php and search controllers
+if ($session->get('inUSA')) {
+  // USA users: broader access
+} else {
+  // International users: restricted
+  // Only public domain and open access materials
+}
+```
+
+**Affected By:**
+- GeoIP detection (Phase 5)
+- Manual override via `?intl=true`
+
+#### Institution-Based Access (ETAS - Emergency Temporary Access Service)
+```php
+// Applied via HTStatus
+if ($htstatus->emergency_access) {
+  // Enhanced access during emergencies (e.g., COVID-19)
+}
+
+if ($htstatus->institution_code != "Guest") {
+  // Institutional access
+  // Access to materials licensed to institution
+}
+```
+
+**Access Levels:**
+1. **Guest/Unaffiliated:** Public domain only
+2. **Authenticated (Institution Member):** + in-copyright items from institution
+3. **Emergency Access:** + temporary expanded access
+4. **USA Location:** + works covered by Section 108 exceptions
+
+### 2. Search Business Rules
+
+#### Full-Text Filter
+```php
+// When ?ft=ft is set
+$solrQuery .= ' AND rights:(1 OR 2 OR 3 OR 4 OR 5 OR 6 OR 7 OR 8)';
+// Only items with downloadable full text
+```
+
+**Rights Codes:**
+```
+1 = Public domain
+2 = Public domain (Google)
+3 = Creative Commons
+4 = CC BY
+5 = CC BY-SA
+6 = CC BY-ND
+7 = CC BY-NC
+8 = CC BY-NC-SA
+(etc. - see HathiTrust rights attribute spec)
+```
+
+#### Default Search Behavior
+- **Default field:** AllFields (title, author, subject, full text)
+- **Default operator:** AND (configurable)
+- **Default sort:** Relevance
+- **Pagination:** 20 results per page (configurable)
+
+### 3. Record Display Rules
+
+```php
+// In services/Record/Home.php
+if (/* user has access */) {
+  // Show full record + link to full text
+} else {
+  // Show bibliographic metadata only
+  // Display access message
+}
+```
+
+**Factors Determining Access:**
+1. Rights attribute of item
+2. User's geographic location
+3. User's institutional affiliation
+4. Emergency access status
+
+### 4. Export Rules
+
+Available formats (services/Record/Export.php):
+- MARC (original cataloging record)
+- BibTeX (citation management)
+- EndNote (citation management)
+- RIS (citation management)
+- RefWorks (citation management)
+
+**Business Rule:** Exports always available (bibliographic data is public)
+
+---
+
+## Core Components
+
+### System Classes (sys/)
+
+#### 1. **Interface.php** (sys/Interface.php)
+- **Purpose:** Smarty template engine wrapper
+- **Extends:** Smarty
+- **Key Methods:**
+  - `__construct()` - Sets up template directories, registers functions
+  - `assign()` - Assign variables to templates
+  - `display()` - Render template
+
+#### 2. **VFSession.php** (sys/VFSession.php)
+- **Purpose:** Session management for VuFind
+- **Extends:** DSession
+- **Singleton Pattern:** `VFSession::instance()`
+- **Key Methods:**
+  - `instance()` - Get/create session instance
+  - (Inherits from DSession: set, get, delete, is_set)
+
+#### 3. **DSession.php** (sys/DSession.php)
+- **Purpose:** Database-backed session storage
+- **Storage:** MySQL `sessions` table
+- **Key Features:**
+  - UUID-based session IDs
+  - HttpOnly secure cookies
+  - Automatic session expiration
+  - Data serialization
+- **Key Methods:**
+  - `singleton()` - Get/create session
+  - `set($var, $val)` - Store data
+  - `get($var)` - Retrieve data
+  - `delete($var)` - Remove data
+  - `write()` - Persist to database
+  - `kill()` - Destroy session
+
+#### 4. **Solr.php** (sys/Solr.php)
+- **Purpose:** Solr search interface
+- **Key Methods:**
+  - `__construct($host, $index)` - Connect to Solr
+  - `search($query)` - Execute search
+  - `buildQuery()` - Construct Solr query
+  - `getRecord($id)` - Fetch single record
+
+#### 5. **SolrConnection.php** (sys/SolrConnection.php)
+- **Purpose:** HTTP client for Solr
+- **Uses:** HTTP_Request2 (PEAR)
+- **Key Methods:**
+  - `query($url)` - Execute HTTP request
+  - Response parsing and error handling
+
+#### 6. **HTStatus.php** (sys/HTStatus.php)
+- **Purpose:** HathiTrust authentication status
+- **Data Source:** `HTstatus` cookie (set by Shibboleth SSO)
+- **Key Properties:**
+  - `$logged_in` - Boolean
+  - `$institution_code` - Institution identifier
+  - `$auth_type` - Authentication method
+  - `$emergency_access` - Emergency access flag
+  - `$mapped_institution_code` - Mapped institution for consortia
+
+#### 7. **GeoIP.php** (sys/GeoIP.php)
+- **Purpose:** IP geolocation
+- **Database:** MaxMind GeoIP2
+- **Key Methods:**
+  - `ip_to_iso($ip)` - Get country code from IP
+
+#### 8. **RecordUtils.php** (services/Record/RecordUtils.php)
+- **Purpose:** Record-specific business logic
+- **Key Methods:**
+  - Access determination
+  - Rights interpretation
+  - Format detection
+  - URL generation
+
+### Service Controllers (services/)
+
+#### Pattern: Action Class
+
+All controllers extend base `Action` class (if it existed):
+```php
+class Home extends Action {
+    function setup() {
+        // Initialize dependencies
+    }
+
+    function launch() {
+        // Main entry point
+    }
+
+    // Additional methods for business logic
+}
+```
+
+#### services/Search/
+
+- **Home.php** - Search results page
+- **Advanced.php** - Advanced search form
+- **Reserves.php** - Course reserves
+- **Suggest.php** - Autocomplete suggestions
+- **SearchExport.php** - RSS feed generation
+
+#### services/Record/
+
+- **Home.php** - Record display
+- **AJAX.php** - AJAX endpoints for record page
+- **Export.php** - Citation export formats
+- **RecordUtils.php** - Record utility functions
+
+---
+
+## Data Flow & Integrations
+
+### 1. Solr Integration
+
+```
+┌──────────────────────────────────────────┐
+│  Application (PHP)                       │
+│  ┌────────────────────────────────────┐  │
+│  │ Search Controller                  │  │
+│  │  ├─ Build query                    │  │
+│  │  └─ Call Solr class                │  │
+│  └─────────────┬──────────────────────┘  │
+│                │                          │
+│  ┌─────────────▼──────────────────────┐  │
+│  │ Solr.php (sys/Solr.php)            │  │
+│  │  ├─ Add filters (geo, inst, ft)    │  │
+│  │  ├─ Add facets                     │  │
+│  │  └─ Call SolrConnection            │  │
+│  └─────────────┬──────────────────────┘  │
+│                │                          │
+│  ┌─────────────▼──────────────────────┐  │
+│  │ SolrConnection (HTTP_Request2)     │  │
+│  │  └─ POST /solr/catalog/select     │  │
+│  └─────────────┬──────────────────────┘  │
+└────────────────┼──────────────────────────┘
+                 │ HTTP
+┌────────────────▼──────────────────────────┐
+│ Apache Solr Server                        │
+│  ├─ Parse query                           │
+│  ├─ Search index                          │
+│  ├─ Calculate facets                      │
+│  └─ Return JSON results                   │
+└───────────────────────────────────────────┘
+```
+
+**Query Example:**
+```
+POST /solr/catalog/select
+{
+  "q": "science",
+  "fq": [
+    "rights:(1 OR 2 OR 3 OR 4 OR 5)",  // Full-text filter
+    "geoLocation:US"                     // Geographic filter
+  ],
+  "facet": "true",
+  "facet.field": ["format", "language", "publishDate"],
+  "start": 0,
+  "rows": 20
+}
+```
+
+### 2. Session Storage (MySQL)
+
+```
+┌──────────────────────────────────────────┐
+│  User Browser                            │
+│  Cookie: htcatalog=UUID.TIMESTAMP.HASH   │
+└────────────────┬─────────────────────────┘
+                 │ Session ID
+┌────────────────▼─────────────────────────┐
+│  PHP Application (DSession)              │
+│  ├─ Read session cookie                  │
+│  ├─ Query MySQL for session data         │
+│  └─ Deserialize session data             │
+└────────────────┬─────────────────────────┘
+                 │ SQL Query
+┌────────────────▼─────────────────────────┐
+│  MySQL Database                          │
+│  Table: sessions                         │
+│  ├─ id: UUID                             │
+│  ├─ cookie: htcatalog                    │
+│  ├─ expires: UNIX timestamp              │
+│  └─ data: serialized(array)              │
+└──────────────────────────────────────────┘
+```
+
+**Session Data Example:**
+```php
+[
+  'country' => 'US',
+  'inUSA' => true,
+  'htftonly' => false,
+  'language' => 'en',
+  // ... other session variables
+]
+```
+
+### 3. Authentication Flow (HTStatus)
+
+```
+┌──────────────────────────────────────────┐
+│  Shibboleth SSO / External Auth          │
+│  (https://babel.hathitrust.org/Shibboleth)│
+└────────────────┬─────────────────────────┘
+                 │ Sets Cookie
+┌────────────────▼─────────────────────────┐
+│  Cookie: HTstatus (JSON)                 │
+│  {                                       │
+│    "institution_code": "umich",          │
+│    "auth_type": "Shibboleth",            │
+│    "displayName": "...",                 │
+│    "x": 0  // emergency access           │
+│  }                                       │
+└────────────────┬─────────────────────────┘
+                 │ Read by
+┌────────────────▼─────────────────────────┐
+│  HTStatus class (sys/HTStatus.php)       │
+│  ├─ Parse cookie                         │
+│  ├─ Extract institution code             │
+│  ├─ Determine access level               │
+│  └─ Make available to controllers        │
+└──────────────────────────────────────────┘
+```
+
+### 4. GeoIP Detection
+
+```
+┌──────────────────────────────────────────┐
+│  User Request (IP: 141.211.x.x)          │
+└────────────────┬─────────────────────────┘
+                 │
+┌────────────────▼─────────────────────────┐
+│  GeoIP class (sys/GeoIP.php)             │
+│  └─ Query MaxMind database               │
+└────────────────┬─────────────────────────┘
+                 │
+┌────────────────▼─────────────────────────┐
+│  MaxMind GeoIP2 Database                 │
+│  /usr/share/GeoIP/GeoIP2-Country.mmdb    │
+│  └─ Returns: Country Code (US, CA, etc.) │
+└────────────────┬─────────────────────────┘
+                 │
+┌────────────────▼─────────────────────────┐
+│  Session Storage                         │
+│  $session->set('country', 'US')          │
+│  $session->set('inUSA', true)            │
+└──────────────────────────────────────────┘
+```
+
+---
+
+## Session & Authentication
+
+### Session Lifecycle
+
+1. **Session Creation:**
+   - User visits site
+   - No cookie exists
+   - `DSession::__construct()` generates UUID
+   - Session record created in MySQL
+   - Cookie set: `htcatalog=UUID.TIMESTAMP.HASH`
+
+2. **Session Persistence:**
+   - User makes subsequent requests
+   - Cookie sent with request
+   - `DSession::__construct()` reads cookie
+   - Session data loaded from MySQL
+   - Session extended (expires updated)
+
+3. **Session Data Storage:**
+   ```php
+   $session->set('country', 'US');      // Store
+   $country = $session->get('country'); // Retrieve
+   $session->delete('country');         // Remove
+   ```
+
+4. **Session Destruction:**
+   ```php
+   $session->kill(); // Deletes cookie and DB record
+   ```
+
+### Authentication System
+
+**Two-Level Authentication:**
+
+1. **Application-Level (VFSession)**
+   - Managed by catalog application
+   - Stores preferences, search history
+   - Cookie: `htcatalog`
+
+2. **HathiTrust-Level (HTStatus)**
+   - Managed by Shibboleth SSO
+   - Stores institutional affiliation, access rights
+   - Cookie: `HTstatus`
+   - **Separate authentication system** (not managed by catalog)
+
+---
+
+## Module & Action Routing
+
+### URL Structure
+
+```
+https://catalog.hathitrust.org/Search/Home?lookfor=science&type=AllFields
+                                    └─────┘ └───┘ └─────────────────────────┘
+                                    module  action  parameters
+```
+
+### Routing Table
+
+| URL Pattern | Module | Action | Controller | Purpose |
+|-------------|--------|--------|------------|---------|
+| `/` | Search | Home | services/Search/Home.php | Homepage/Search |
+| `/Search/Home` | Search | Home | services/Search/Home.php | Search results |
+| `/Search/Advanced` | Search | Advanced | services/Search/Advanced.php | Advanced search form |
+| `/Search/Reserves` | Search | Reserves | services/Search/Reserves.php | Course reserves |
+| `/Record/Home` | Record | Home | services/Record/Home.php | Record display |
+| `/Record/Export` | Record | Export | services/Record/Export.php | Citation export |
+| `/Record/AJAX` | Record | AJAX | services/Record/AJAX.php | AJAX endpoints |
+
+### Controller Structure
+
+```php
+// Example: services/Search/Home.php
+class Home extends Action {
+
+    function setup() {
+        // Called first: initialize dependencies
+        global $configArray;
+        global $interface;
+
+        $this->ss = new SearchStructure();
+        $this->session = VFSession::instance();
+
+        // Connect to Solr
+        $class = $configArray['Index']['engine'];
+        $this->db = new $class($configArray['Index']['url']);
+    }
+
+    function launch() {
+        // Called second: main entry point
+        $this->setup();
+
+        if (isset($_GET['module']) && isset($_GET['action'])) {
+            // Search request
+            $this->search();
+        } else {
+            // Homepage
+            $interface->display('home.tpl');
+        }
+    }
+
+    function search() {
+        // Business logic: execute search
+        $results = $this->db->search($query);
+        $interface->assign('results', $results);
+        $interface->display('search-results.tpl');
+    }
+}
+```
+
+---
+
+## Template Rendering
+
+### Template Structure
+
+```
+interface/
+├── themes/
+│   ├── default/
+│   │   ├── layout.tpl          # Master layout
+│   │   ├── home.tpl            # Homepage
+│   │   ├── search.tpl          # Search form
+│   │   ├── search-results.tpl  # Results display
+│   │   ├── record.tpl          # Record display
+│   │   └── ...
+│   └── alicorn/                # Alternative theme
+│       └── ...
+└── compile/                    # Compiled templates (cached)
+```
+
+### Template Flow
+
+```
+1. Controller assigns data:
+   $interface->assign('results', $searchResults);
+   $interface->assign('query', $searchQuery);
+
+2. Set page template:
+   $interface->setTemplate('search-results.tpl');
+
+3. Render master layout:
+   $interface->display('layout.tpl');
+
+4. layout.tpl includes:
+   {include file=$pageTemplate}
+
+5. Template has access to:
+   {$results}
+   {$query}
+   {$configArray}
+   {$session}
+   {$user}
+```
+
+---
+
+## Configuration Files
+
+### Main Configuration: conf/config.ini
+
+```ini
+[System]
+available = true
+debug = false
+
+[Site]
+url = https://catalog.hathitrust.org
+theme = default
+language = en
+locale = en_US
+facetDir = /app/catalog_facet_info
+
+[Index]
+engine = Solr
+url = http://solr:8983/solr/catalog
+urlFile = solr_url.ini
+
+[GeoIP]
+path = /usr/share/GeoIP/GeoIP2-Country.mmdb
+
+[OpenURL]
+url = https://...
+```
+
+### Additional Configs
+
+- **conf/authspecs.yaml** - Session and authentication config
+- **conf/solr_url.ini** - Solr URL override
+- **conf/config.local.ini** - Local overrides (not in git)
+
+---
+
+## Key Business Logic Summary
+
+### Access Control Matrix
+
+| User Type | Location | Institution | Full-Text Access | Viewable Items |
+|-----------|----------|-------------|------------------|----------------|
+| Guest | International | None | ✗ | Public domain only |
+| Guest | USA | None | ✓ (limited) | Public domain + Section 108 |
+| Authenticated | International | Member | ✗ | PD + Institution holdings |
+| Authenticated | USA | Member | ✓ | PD + Section 108 + Institution |
+| Emergency Access | Any | Member | ✓ | PD + Section 108 + Institution + Expanded |
+
+### Search Query Processing
+
+1. **Parse user query** (SearchStructure)
+2. **Apply filters:**
+   - Geographic (if international: only PD)
+   - Institution (if authenticated: add institution filter)
+   - Full-text (if enabled: rights filter)
+   - Collection (HathiTrust collections)
+3. **Execute Solr query**
+4. **Process results:**
+   - Pagination
+   - Facets
+   - Highlighting
+   - Access determination per item
+5. **Render template**
+
+---
+
+## Error Handling
+
+### PEAR Error Handler
+
+```php
+// index.php line 345
+function handlePEARError($error, $method = null) {
+    $interface = new UInterface();
+    $interface->assign('error', $error);
+    header('HTTP/1.1 404 Not Found');
+    $interface->display('error.tpl');
+    exit();
+}
+```
+
+**Triggered By:**
+- Missing controller file
+- Invalid module/action
+- PEAR library errors
+
+---
+
+## Development Notes
+
+### Adding a New Controller
+
+1. Create file: `services/{Module}/{Action}.php`
+2. Define class: `class {Action} extends Action`
+3. Implement methods:
+   ```php
+   function setup() { /* initialize */ }
+   function launch() { /* entry point */ }
+   ```
+4. Access via: `/{Module}/{Action}`
+
+### Adding Session Data
+
+```php
+$session = VFSession::instance();
+$session->set('my_variable', $value);
+$value = $session->get('my_variable');
+```
+
+### Adding Template Variable
+
+```php
+global $interface;
+$interface->assign('my_var', $value);
+// Available in template as: {$my_var}
+```
+
+---
+
+## Security Considerations
+
+### Current Security Measures
+
+1. **XSS Prevention:** Strip `>` from all inputs
+2. **Session Security:** HttpOnly cookies
+3. **CSRF:** ❌ Not implemented
+4. **SQL Injection:** ✅ PDO prepared statements in DSession
+5. **Input Validation:** ⚠️ Minimal (only `>` removal)
+
+### Recommendations
+
+1. Implement proper input validation/sanitization
+2. Add CSRF tokens to forms
+3. Use parameterized queries throughout
+4. Implement Content Security Policy headers
+5. Regular security audits
+
+---
+
+## Performance Considerations
+
+### Caching
+
+- **Smarty Templates:** Compiled templates cached in `interface/compile/`
+- **Session Data:** Database-backed (not file-based)
+- **Solr:** No application-level caching (relies on Solr caching)
+
+### Bottlenecks
+
+1. **Database sessions:** Every request reads/writes MySQL
+2. **GeoIP lookup:** Maxmind database read on first request
+3. **Solr queries:** Network latency to Solr server
+
+---
+
+## Deployment Architecture
+
+```
+                    Internet
+                        │
+                        ▼
+               ┌────────────────┐
+               │  Load Balancer │
+               └────────┬───────┘
+                        │
+         ┌──────────────┼──────────────┐
+         │              │              │
+    ┌────▼───┐     ┌───▼────┐    ┌───▼────┐
+    │ Nginx  │     │ Nginx  │    │ Nginx  │
+    │   +    │     │   +    │    │   +    │
+    │PHP-FPM │     │PHP-FPM │    │PHP-FPM │
+    └────┬───┘     └───┬────┘    └───┬────┘
+         │             │              │
+         └─────────────┼──────────────┘
+                       │
+         ┌─────────────┼─────────────┐
+         │             │             │
+    ┌────▼────┐   ┌───▼────┐   ┌───▼────┐
+    │  Solr   │   │ MySQL  │   │ Shibbo-│
+    │ Cluster │   │Sessions│   │ leth   │
+    └─────────┘   └────────┘   │  SSO   │
+                                └────────┘
+```
+
+---
+
+## Glossary
+
+- **HathiTrust:** Digital library preserving millions of digitized books
+- **ETAS:** Emergency Temporary Access Service (expanded access during COVID-19)
+- **VuFind:** Open-source library discovery interface
+- **Solr:** Apache Solr search platform
+- **Shibboleth:** SAML-based SSO authentication system
+- **Project UNICORN:** HathiTrust's research interface
+- **MARC:** Machine-Readable Cataloging (bibliographic record format)
+
+---
+
+**END OF DOCUMENTATION**
+
+For questions or updates, contact the HathiTrust development team.
+
