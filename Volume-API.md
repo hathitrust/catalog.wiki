@@ -23,52 +23,52 @@ The API requires a q parameter with field:value pairs:
 
   2. Query by OCLC Number
 
-  https://catalog.hathitrust.org/static/api/volumes.php?q=oclc:123456789&type=json&brevity=full
+  https://catalog.hathitrust.org/static/api/volumes.php?q=oclc:7107072&type=json&brevity=full
 
   3. Query by ISBN
 
-  http://localhost:8080/static/api/volumes.php?q=isbn:9780123456789&type=json
+  http://catalog.hathitrust.org/static/api/volumes.php?q=isbn:9780123456789&type=json
 
   4. Query by Record Number
 
-  http://localhost:8080/static/api/volumes.php?q=recordnumber:000012345&type=json
+  http://catalog.hathitrust.org/static/api/volumes.php?q=recordnumber:000012345&type=json
 
   5. Query by ISSN
 
-  http://localhost:8080/static/api/volumes.php?q=issn:1234-5678&type=json
+  http://catalog.hathitrust.org/static/api/volumes.php?q=issn:1234-5678&type=json
 
   6. Query by LCCN
 
-  http://localhost:8080/static/api/volumes.php?q=lccn:2001012345&type=json
+  http://catalog.hathitrust.org/static/api/volumes.php?q=lccn:2001012345&type=json
 
   Multiple Queries (OR logic)
 
   Use | to separate multiple queries:
-  http://localhost:8080/static/api/volumes.php?q=oclc:12345678|oclc:87654321&type=json
+  http://catalog.hathitrust.org/static/api/volumes.php?q=oclc:12345678|oclc:87654321&type=json
 
   Output Formats
 
   JSON (default structured output)
 
-  http://localhost:8080/static/api/volumes.php?q=htid:mdp.39015012668484&type=json
+  http://catalog.hathitrust.org/static/api/volumes.php?q=htid:mdp.39015012668484&type=json
 
   HTML (OCLC scrape format)
 
-  http://localhost:8080/static/api/volumes.php?q=oclc:123456789&type=oclcscrape
+  http://catalog.hathitrust.org/static/api/volumes.php?q=oclc:123456789&type=oclcscrape
 
   JSONP (with callback)
 
-  http://localhost:8080/static/api/volumes.php?q=htid:mdp.39015012668484&type=json&callback=myFunction
+  http://catalog.hathitrust.org/static/api/volumes.php?q=htid:mdp.39015012668484&type=json&callback=myFunction
 
   Optional Parameters
 
   Include Full MARC-XML
 
-  http://localhost:8080/static/api/volumes.php?q=htid:mdp.39015012668484&type=json&brevity=full
+  http://catalog.hathitrust.org/static/api/volumes.php?q=htid:mdp.39015012668484&type=json&brevity=full
 
   Unwrap Single Results
 
-  http://localhost:8080/static/api/volumes.php?q=htid:mdp.39015012668484&type=json&single=1
+  http://catalog.hathitrust.org/static/api/volumes.php?q=htid:mdp.39015012668484&type=json&single=1
   
 Example with Real HathiTrust ID
 
