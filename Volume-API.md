@@ -18,11 +18,12 @@ The API requires a q parameter with field:value pairs:
 
   1. Query by HathiTrust ID (htid)
 
-  http://localhost:8080/static/api/volumes.php?q=htid:mdp.39015012668484&type=json
+  http://catalog.hathitrust.org/static/api/volumes.php?q=htid:mdp.39015012668484&type=json&brevity=full&single=1
+
 
   2. Query by OCLC Number
 
-  http://localhost:8080/static/api/volumes.php?q=oclc:123456789&type=json
+  https://catalog.hathitrust.org/static/api/volumes.php?q=oclc:123456789&type=json&brevity=full
 
   3. Query by ISBN
 
@@ -71,7 +72,7 @@ The API requires a q parameter with field:value pairs:
   
 Example with Real HathiTrust ID
 
-* http://localhost:8080/static/api/volumes.php?q=htid:mdp.39015012668484&type=json&brevity=full&single=1
+* https://catalog.hathitrust.org/static/api/volumes.php?q=htid:hvd.ah6h7u&type=json&brevity=full&single=1
 This would return JSON with full MARC-XML for that specific HathiTrust item.
 
 * https://catalog.hathitrust.org/api/volumes/full/oclc/007107072.json
