@@ -27,38 +27,38 @@ The API requires a q parameter with field:value pairs:
 
   3. Query by ISBN
 
-  http://catalog.hathitrust.org/static/api/volumes.php?q=isbn:9780123456789&type=json
+  http://catalog.hathitrust.org/static/api/volumes.php?q=isbn:9780123456789&type=json&brevity=full
 
   4. Query by Record Number
 
-  http://catalog.hathitrust.org/static/api/volumes.php?q=recordnumber:000012345&type=json
+  http://catalog.hathitrust.org/static/api/volumes.php?q=recordnumber:000012345&type=json&brevity=full
 
   5. Query by ISSN
 
-  http://catalog.hathitrust.org/static/api/volumes.php?q=issn:1234-5678&type=json
+  http://catalog.hathitrust.org/static/api/volumes.php?q=issn:1234-5678&type=json&brevity=full
 
   6. Query by LCCN
 
-  http://catalog.hathitrust.org/static/api/volumes.php?q=lccn:2001012345&type=json
+  http://catalog.hathitrust.org/static/api/volumes.php?q=lccn:2001012345&type=json&brevity=full
 
   Multiple Queries (OR logic)
 
   Use | to separate multiple queries:
-  http://catalog.hathitrust.org/static/api/volumes.php?q=oclc:12345678|oclc:87654321&type=json
+  http://catalog.hathitrust.org/static/api/volumes.php?q=oclc:12345678|oclc:87654321&type=json&brevity=full
 
   Output Formats
 
   JSON (default structured output)
 
-  http://catalog.hathitrust.org/static/api/volumes.php?q=htid:mdp.39015012668484&type=json
+  http://catalog.hathitrust.org/static/api/volumes.php?q=htid:mdp.39015012668484&type=json&brevity=full
 
   HTML (OCLC scrape format)
 
-  http://catalog.hathitrust.org/static/api/volumes.php?q=oclc:123456789&type=oclcscrape
+  http://catalog.hathitrust.org/static/api/volumes.php?q=oclc:123456789&type=oclcscrape&brevity=full
 
   JSONP (with callback)
 
-  http://catalog.hathitrust.org/static/api/volumes.php?q=htid:mdp.39015012668484&type=json&callback=myFunction
+  http://catalog.hathitrust.org/static/api/volumes.php?q=htid:mdp.39015012668484&type=json&callback=myFunction&brevity=full
 
   Optional Parameters
 
@@ -68,7 +68,7 @@ The API requires a q parameter with field:value pairs:
 
   Unwrap Single Results
 
-  http://catalog.hathitrust.org/static/api/volumes.php?q=htid:mdp.39015012668484&type=json&single=1
+  http://catalog.hathitrust.org/static/api/volumes.php?q=htid:mdp.39015012668484&type=json&single=1&brevity=full
   
 Example with Real HathiTrust ID
 
