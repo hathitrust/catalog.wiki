@@ -1,0 +1,80 @@
+
+This API enables some endpoints to support catalog search in libraries. 
+
+Main code: https://github.com/hathitrust/catalog/blob/main/static/api/volumes.php
+
+Valid Query Fields
+
+  According to the code (lines 94-106), these fields are supported:
+
+  - htid / ht_id - HathiTrust item ID
+  - oclc - OCLC number
+  - isbn - ISBN
+  - issn - ISSN
+  - lccn - Library of Congress Control Number
+  - recordnumber / recordid / sysid / umid - Catalog record identifiers
+
+The API requires a q parameter with field:value pairs:
+
+  1. Query by HathiTrust ID (htid)
+
+  http://localhost:8080/static/api/volumes.php?q=htid:mdp.39015012668484&type=json
+
+  2. Query by OCLC Number
+
+  http://localhost:8080/static/api/volumes.php?q=oclc:123456789&type=json
+
+  3. Query by ISBN
+
+  http://localhost:8080/static/api/volumes.php?q=isbn:9780123456789&type=json
+
+  4. Query by Record Number
+
+  http://localhost:8080/static/api/volumes.php?q=recordnumber:000012345&type=json
+
+  5. Query by ISSN
+
+  http://localhost:8080/static/api/volumes.php?q=issn:1234-5678&type=json
+
+  6. Query by LCCN
+
+  http://localhost:8080/static/api/volumes.php?q=lccn:2001012345&type=json
+
+  Multiple Queries (OR logic)
+
+  Use | to separate multiple queries:
+  http://localhost:8080/static/api/volumes.php?q=oclc:12345678|oclc:87654321&type=json
+
+  Output Formats
+
+  JSON (default structured output)
+
+  http://localhost:8080/static/api/volumes.php?q=htid:mdp.39015012668484&type=json
+
+  HTML (OCLC scrape format)
+
+  http://localhost:8080/static/api/volumes.php?q=oclc:123456789&type=oclcscrape
+
+  JSONP (with callback)
+
+  http://localhost:8080/static/api/volumes.php?q=htid:mdp.39015012668484&type=json&callback=myFunction
+
+  Optional Parameters
+
+  Include Full MARC-XML
+
+  http://localhost:8080/static/api/volumes.php?q=htid:mdp.39015012668484&type=json&brevity=full
+
+  Unwrap Single Results
+
+  http://localhost:8080/static/api/volumes.php?q=htid:mdp.39015012668484&type=json&single=1
+  
+Example with Real HathiTrust ID
+
+* http://localhost:8080/static/api/volumes.php?q=htid:mdp.39015012668484&type=json&brevity=full&single=1
+This would return JSON with full MARC-XML for that specific HathiTrust item.
+
+* https://catalog.hathitrust.org/api/volumes/full/oclc/007107072.json
+
+* https://catalog.hathitrust.org/api/volumes/brief/oclc/007107072.json
+  
