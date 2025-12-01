@@ -129,16 +129,6 @@ if (isset($configArray[$hn])) {
 - Allows different settings for different domains pointing to the same codebase
 - Example: `catalog.hathitrust.org` vs `test.catalog.hathitrust.org`
 
-#### Step 2.3: Theme Override
-```php
-// index.php lines 73-75
-if (isset($_GET['skin']) && ($_GET['skin'] == 'alicorn')) {
-  $configArray['Site']['theme'] = 'alicorn';
-}
-```
-
-**Business Rule:** Allow theme switching via URL parameter for testing
-
 ---
 
 ### Phase 3: Session & User Initialization
@@ -1038,15 +1028,14 @@ class Home extends Action {
 ```
 interface/
 ├── themes/
-│   ├── default/
+│   ├── firebird/
+│   │   ├── Record/ # Record display
+│   │   ├── Search/ # Search display
 │   │   ├── layout.tpl          # Master layout
-│   │   ├── home.tpl            # Homepage
-│   │   ├── search.tpl          # Search form
-│   │   ├── search-results.tpl  # Results display
-│   │   ├── record.tpl          # Record display
+│   │   ├── search_form.tpl          # Search form
+│   │   ├── footer.tpl  # footer display
+│   │   ├── header.tpl          # header display
 │   │   └── ...
-│   └── alicorn/                # Alternative theme
-│       └── ...
 └── compile/                    # Compiled templates (cached)
 ```
 
