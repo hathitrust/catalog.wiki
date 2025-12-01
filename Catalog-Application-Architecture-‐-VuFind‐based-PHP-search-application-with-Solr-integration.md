@@ -93,18 +93,7 @@ require_once 'sys/GeoIP.php';          // Geo-location
 
 **Purpose:** Load all required system classes before execution
 
-#### Step 1.3: Autoloader Registration
-```php
-// index.php lines 42-45
-function sample_autoloader($class) {
-  require str_replace('_', '/', $class) . '.php';
-}
-spl_autoload_register('sample_autoloader');
-```
-
-**Purpose:** Auto-load classes following PEAR naming convention (Underscore_To_Path)
-
-#### Step 1.4: Error Handling Setup
+#### Step 1.3: Error Handling Setup
 ```php
 // index.php line 48
 PEAR::setErrorHandling(PEAR_ERROR_CALLBACK, 'handlePEARError');
