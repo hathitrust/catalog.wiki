@@ -429,7 +429,6 @@ Default: module=Search, action=Home
 services/
 ├── Record/      # Individual record display
 │   ├── Home.php
-│   ├── AJAX.php
 │   ├── Export.php
 │   └── ...
 └── Search/      # Search functionality
@@ -762,7 +761,6 @@ class Home extends Action {
 #### services/Record/
 
 - **Home.php** - Record display
-- **AJAX.php** - AJAX endpoints for record page
 - **Export.php** - Citation export formats
 - **RecordUtils.php** - Record utility functions
 
@@ -976,7 +974,6 @@ https://catalog.hathitrust.org/Search/Home?lookfor=science&type=AllFields
 | `/Search/Reserves` | Search | Reserves | services/Search/Reserves.php | Course reserves |
 | `/Record/Home` | Record | Home | services/Record/Home.php | Record display |
 | `/Record/Export` | Record | Export | services/Record/Export.php | Citation export |
-| `/Record/AJAX` | Record | AJAX | services/Record/AJAX.php | AJAX endpoints |
 
 ### Controller Structure
 
