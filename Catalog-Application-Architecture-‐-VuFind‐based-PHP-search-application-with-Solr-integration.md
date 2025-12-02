@@ -79,10 +79,8 @@ require_once 'PEAR.php';
 ```php
 // index.php lines 29-39
 require_once 'sys/Interface.php';      // Smarty templating
-require_once 'sys/User.php';           // User management
 require_once 'sys/Translator.php';     // i18n support - process to easily adapt to various languages and regions.
 require_once 'sys/VFSession.php';      // Session management
-require_once 'sys/VFUser.php';         // User singleton - access User object to coordinate actions across the system
 require_once 'sys/HTStatus.php';       // HathiTrust auth status
 require_once 'services/Record/RecordUtils.php';
 require_once 'services/Search/SearchStructure.php';
@@ -131,11 +129,11 @@ if (isset($configArray[$hn])) {
 
 ---
 
-### Phase 3: Session & User Initialization
+### Phase 3: Session Initialization
 
 #### Step 3.1: Session Creation
 ```php
-// index.php line 77
+// index.php line 70
 $session = VFSession::instance();
 ```
 
@@ -158,16 +156,6 @@ CREATE TABLE sessions (
   data TEXT
 );
 ```
-
-#### Step 3.2: User Initialization
-```php
-// index.php line 78
-$user = VFUser::singleton();
-```
-
-**What Happens:**
-- Returns `NULL` (VFUser is not used for HathiTrust per sys/VFUser.php:4)
-- Kept for backward compatibility
 
 ---
 
@@ -562,6 +550,24 @@ Method: Home->launch()
 ## Business Rules & Logic
 
 ### 1. Access Control Rules
+
+HathiTrust's access control model is:
+
+1. **Authentication** - Handled by external Shibboleth SSO
+   - Sets `HTstatus` cookie
+   - Catalog reads cookie (`sys/HTStatus.php`)
+   - No user management in catalog application
+
+2. **Authorization** - Determined by combination of:
+   - **Institution affiliation** (from HTStatus)
+   - **Geographic location** (from GeoIP)
+   - **Item rights status** (in Solr metadata)
+   - **Emergency access flags** (from HTStatus)
+
+3. **Display Logic** - Based on computed access
+   - `services/Record/RecordUtils.php` determines what user can see
+   - Templates show appropriate access messages
+   - Links enabled/disabled based on access
 
 #### Geographic Access
 ```php
