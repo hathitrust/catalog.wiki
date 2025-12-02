@@ -553,23 +553,24 @@ Method: Home->launch()
 
 HathiTrust's access control model is:
 
-1. **Authentication** - Handled by external Shibboleth SSO
-   - Sets `HTstatus` cookie
+1. **User Authentication** - User authenticates via Shibboleth SSO (external)
+   - Sets `HTstatus` cookie with JSON data
    - Catalog reads cookie (`sys/HTStatus.php`)
    - No user management in catalog application
 
-2. **Authorization** - Determined by combination of:
-   - **Institution affiliation** (from HTStatus)
-   - **Geographic location** (from GeoIP)
-   - **Item rights status** (in Solr metadata)
-   - **Emergency access flags** (from HTStatus)
+2. Catalog index.php loads (line 114)
+   └─> Creates HTStatus object
+       └─> Parses cookie → object properties
+       └─> Sets defaults for unauthenticated users
 
-3. **Display Logic** - Based on computed access
-   - `services/Record/RecordUtils.php` determines what user can see
-   - Templates show appropriate access messages
-   - Links enabled/disabled based on access
+3. Access control decisions use HTStatus object:
 
-#### Geographic Access
+The user authorization is determined by combination of categories - A, B, C, D. Access control is computed in PHP and passed to the template, so templates do not make decisions, they only display what PHP has already determined the user can see.
+
+   A. **Geographic filtering** (`sys/Solr.php`)
+      - Checks `$session->get('inUSA')`
+      - Applies rights filters to Solr queries
+     
 ```php
 // Applied in: sys/Solr.php and search controllers
 if ($session->get('inUSA')) {
@@ -584,7 +585,14 @@ if ($session->get('inUSA')) {
 - GeoIP detection (Phase 5)
 - Manual override via `?intl=true`
 
-#### Institution-Based Access (ETAS - Emergency Temporary Access Service)
+   B. **Institutional filtering** (`sys/Solr.php`)
+      - Checks `$htstatus->institution_code`
+      - Adds institution-specific filters
+
+   C. Emergency access (`sys/Solr.php`)
+      - Checks `$htstatus->emergency_access`
+      - Grants expanded access if true
+
 ```php
 // Applied via HTStatus
 if ($htstatus->emergency_access) {
@@ -596,6 +604,12 @@ if ($htstatus->institution_code != "Guest") {
   // Access to materials licensed to institution
 }
 ```
+
+   D. Display logic (`services/Record/RecordUtils.php`)
+      - Determines what actions user can take
+      - Generates appropriate access messages
+      - Shows/hides download links
+
 
 **Access Levels:**
 1. **Guest/Unaffiliated:** Public domain only
