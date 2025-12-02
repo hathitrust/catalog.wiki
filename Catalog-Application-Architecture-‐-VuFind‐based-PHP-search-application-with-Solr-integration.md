@@ -665,14 +665,25 @@ if (/* user has access */) {
 
 ### 4. Export Rules
 
-Available formats (services/Record/Export.php):
-- MARC (original cataloging record)
-- BibTeX (citation management)
-- EndNote (citation management)
-- RIS (citation management)
-- RefWorks (citation management)
+Available formats (`services/Record/Export.php`):
+- **MARC** (original cataloging record)
+  1. function: displayMARC() retrieve `fullrecord` field from Solr 
+  2. URL: https://catalog.hathitrust.org/Record/000596326.marc
+- **BibTeX** (citation management)
+- **EndNote** (citation management) -  endnoteRIS()
+- **RIS** (citation management)
+- **RefWorks** (citation management)
+  1. Access via `HTTP_Request` to https://refworks.proquest.com/learn-more/
 
 **Business Rule:** Exports always available (bibliographic data is public)
+
+### 5. Generation record citation 
+URL: https://catalog.hathitrust.org/Record/000596326/Cite
+Available styles (`services/Record/Cite.php`):
+- Create author list for MLA style 
+- Create author list for APA style
+
+
 
 ---
 
