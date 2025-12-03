@@ -83,7 +83,7 @@ require_once 'sys/Translator.php';     // i18n support - process to easily adapt
 require_once 'sys/VFSession.php';      // Session management
 require_once 'sys/HTStatus.php';       // HathiTrust auth status
 require_once 'services/Record/RecordUtils.php';
-require_once 'services/Search/SearchStructure.php';
+require_once 'services/Search/SearchStructure.php'; // Mapping UI fields to Solr facet fields
 require_once 'sys/SolrConnection.php'; // Solr client
 require_once 'sys/Solr.php';           // Solr interface
 require_once 'sys/GeoIP.php';          // Geo-location
@@ -510,14 +510,14 @@ Method: Home->launch()
 
 4. CONTROLLER (Home class)
    ├─ setup()
-   │   ├─ Create SearchStructure (parses query)
+   │   ├─ Create SearchStructure (services/Search/SearchStructure.php) that creates the variable `$ss` to store the mapping of UI fields to Solr facet fields
    │   └─ Connect to Solr (engine from config)
    │
    └─ launch()
        ├─ Check if search parameters exist
        ├─ Call search() method
        │
-       └─ search()
+       └─ search() - sys/Solr.php
            ├─ Parse search parameters (lookfor, type, filters)
            ├─ Apply business rules:
            │   ├─ Geographic filters (USA vs international)
@@ -618,6 +618,63 @@ if ($htstatus->institution_code != "Guest") {
 4. **USA Location:** + works covered by Section 108 exceptions
 
 ### 2. Search Business Rules
+
+Search is started on `index.php`
+In `services/Search/SearchStructure.php` is created a SearchStructure to maps the UI fields to the Solr fields. The structure is stored on the variable `$ss`. These functions extract from the URL the parameters to create the Solr query.
+
+e.g. https://catalog.hathitrust.org/Search/Home?adv=1&setft=true&ft=ft&**lookfor**%5B%5D=table&**type**%5B%5D=all
+extract `lookfor`=table and `type` = all
+* type could be title, author, subject, ISBN, ISSN, OCL, Publisher, Series title. all is all the fields. 
+
+`$ss` is used in `sys/Solr.php` to create the Solr query.
+
+* Implements two search module
+  1. `dismax`: The dismax search method uses the function `dismaxSearchArguments` to retrieve the config data from [conf/dismaxsearchspecs.yaml](https://github.com/hathitrust/catalog/blob/main/conf/dismaxsearchspecs.yaml).
+  2. `standard`: The standard search method uses the function `searchArguments` retrieves the fields from the config file [conf/searchspecs.yaml](https://github.com/hathitrust/catalog/blob/main/conf/searchspecs.yaml) 
+  - In the searchspecs config files are defined the searchable fields.
+  - `dismaxSearchArguments` and `searchArguments` creates `$args` variables that is an array of (key, value) duples for sending to Solr based on the passed SearchStructure. The Solr fields created in these functions are `q, pf, qf, pf1, qt and mm`
+* Create the object that is a list of fields used to query Solr. This structure is stored on `$args`. See below the format of `args`.
+
+```[ ['qt', null]
+,['fl', '*,score']
+,['ps', 0]
+,['q', '(title_ab:(economy)^25000 OR title_a:(economy)^150…title_top:(economy)^20 OR title_rest:(economy)^1)']
+,['fq', 
+      [ 
+         "NOT ht_rightscode:\"tombstone\"",
+         "NOT deleted:\"true\"",
+         "ht_availability:\"Full text\""
+      ]
+
+
+]
+,['start', 0]
+,['rows', '100']
+]
+```
+* The function `standardSearchComponents()` implements the process to build the Solr string query. The function `build_and_or_onephrase()` generates variations of queries value like below:
+
+
+```{
+    "onephrase": "\"political economy drama\"",
+    "and": "political AND economy AND drama",
+    "or": "political OR economy OR drama",
+    "asis": "political economy drama",
+    "compressed": "politicaleconomydrama",
+    "exactmatcher": "politicaleconomydrama",
+    "emstartswith": "politicaleconomydrama*"
+}
+```
+And the function `__buildQueryString()` will frames the Solr query string alsso it frames query based on config weights and solr fields:
+
+```“title_ab:(politicaloreconomydrama)^25000 OR title_a:(politicaloreconomydrama)^15000”
+```
+
+* Establish the connection to Solr server. Instantiate `SolrConnection()` that is implemented in `sys/SolrConnection.php`
+* Call the function `send(args)`, that receives the `args` parameter to query Solr. This function is implemented in `sys/SolrConnection.php`. It returns Solr response through `HTTP_Request2` library. The Solr URL is defined in `conf/solrURL.ini`. 
+
+
+
 
 #### Full-Text Filter
 ```php
