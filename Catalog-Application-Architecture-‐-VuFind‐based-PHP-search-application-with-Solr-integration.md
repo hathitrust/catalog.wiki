@@ -422,7 +422,6 @@ services/
 └── Search/      # Search functionality
     ├── Home.php
     ├── Advanced.php
-    ├── Reserves.php
     └── ...
 ```
 
@@ -1088,7 +1087,6 @@ https://catalog.hathitrust.org/Search/Home?lookfor=science&type=AllFields
 | `/` | Search | Home | services/Search/Home.php | Homepage/Search |
 | `/Search/Home` | Search | Home | services/Search/Home.php | Search results |
 | `/Search/Advanced` | Search | Advanced | services/Search/Advanced.php | Advanced search form |
-| `/Search/Reserves` | Search | Reserves | services/Search/Reserves.php | Course reserves |
 | `/Record/Home` | Record | Home | services/Record/Home.php | Record display |
 | `/Record/Export` | Record | Export | services/Record/Export.php | Citation export |
 
