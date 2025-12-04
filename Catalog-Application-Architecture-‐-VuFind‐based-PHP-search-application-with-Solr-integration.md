@@ -619,21 +619,32 @@ if ($htstatus->institution_code != "Guest") {
 
 ### 2. Search Business Rules
 
-Search is started on `index.php`
-In `services/Search/SearchStructure.php` is created a SearchStructure to maps the UI fields to the Solr fields. The structure is stored on the variable `$ss`. These functions extract from the URL the parameters to create the Solr query.
+#### Default Search Behavior
+- **Default field:** AllFields (title, author, subject, ISBN, ISSN, OCL, Publisher, Series title)
+- **Default operator:** AND (configurable)
+- **Default sort:** Relevance
+- **Pagination:** 20 results per page (configurable)
 
-e.g. https://catalog.hathitrust.org/Search/Home?adv=1&setft=true&ft=ft&**lookfor**%5B%5D=table&**type**%5B%5D=all
-extract `lookfor`=table and `type` = all
-* type could be title, author, subject, ISBN, ISSN, OCL, Publisher, Series title. all is all the fields. 
+#### Search components
+- Search is started on `index.php`
 
-`$ss` is used in `sys/Solr.php` to create the Solr query.
+In `services/Search/SearchStructure.php` is created a `SearchStructure` object to maps the UI fields to the Solr fields. The structure is stored on the variable `$ss`. These class is responsable to extract from the URL the parameters used to create the Solr query.
 
-* Implements two search module
+```e.g. https://catalog.hathitrust.org/Search/Home?adv=1&setft=true&ft=ft&**lookfor**%5B%5D=table&**type**%5B%5D=all
+extract `lookfor`=table and `type`=all
+```
+* type could be title, author, subject, ISBN, ISSN, OCL, Publisher, Series title. all is all the fields.
+
+The output of `services/Search/SearchStructure.php` is the variable `$ss` that is used in `sys/Solr.php` to create the Solr query.
+
+`sys/Solr.php` has the following responsibilities:
+
+* Implementing two search module
   1. `dismax`: The dismax search method uses the function `dismaxSearchArguments` to retrieve the config data from [conf/dismaxsearchspecs.yaml](https://github.com/hathitrust/catalog/blob/main/conf/dismaxsearchspecs.yaml).
-  2. `standard`: The standard search method uses the function `searchArguments` retrieves the fields from the config file [conf/searchspecs.yaml](https://github.com/hathitrust/catalog/blob/main/conf/searchspecs.yaml) 
+  2. `standard`: The standard search method uses the function `searchArguments` to retrieve the fields from the config file [conf/searchspecs.yaml](https://github.com/hathitrust/catalog/blob/main/conf/searchspecs.yaml) 
   - In the searchspecs config files are defined the searchable fields.
-  - `dismaxSearchArguments` and `searchArguments` creates `$args` variables that is an array of (key, value) duples for sending to Solr based on the passed SearchStructure. The Solr fields created in these functions are `q, pf, qf, pf1, qt and mm`
-* Create the object that is a list of fields used to query Solr. This structure is stored on `$args`. See below the format of `args`.
+  - The functions `dismaxSearchArguments` and `searchArguments` create the `$args` variable based on the passed `SearchStructure`, `$args` is an array of (key, value) duples used to build the Solr query. The Solr fields created in these functions are `q, pf, qf, pf1, qt and mm`
+* Updating `$args` variable adding all the parameters used to query Solr. See below the format of `args`.
 
 ```[ ['qt', null]
 ,['fl', '*,score']
@@ -652,7 +663,7 @@ extract `lookfor`=table and `type` = all
 ,['rows', '100']
 ]
 ```
-* The function `standardSearchComponents()` implements the process to build the Solr string query. The function `build_and_or_onephrase()` generates variations of queries value like below:
+- The function `standardSearchComponents()` implements the process to build the Solr string query. The function `build_and_or_onephrase()` generates variations of queries value like below:
 
 
 ```{
@@ -665,16 +676,38 @@ extract `lookfor`=table and `type` = all
     "emstartswith": "politicaleconomydrama*"
 }
 ```
-And the function `__buildQueryString()` will frames the Solr query string alsso it frames query based on config weights and solr fields:
 
-```“title_ab:(politicaloreconomydrama)^25000 OR title_a:(politicaloreconomydrama)^15000”
-```
+And the function `__buildQueryString()` will frames the Solr query string considering the weights defined for each searchable field based on the config files:
 
-* Establish the connection to Solr server. Instantiate `SolrConnection()` that is implemented in `sys/SolrConnection.php`
-* Call the function `send(args)`, that receives the `args` parameter to query Solr. This function is implemented in `sys/SolrConnection.php`. It returns Solr response through `HTTP_Request2` library. The Solr URL is defined in `conf/solrURL.ini`. 
+`“title_ab:(politicaloreconomydrama)^25000 OR title_a:(politicaloreconomydrama)^15000”`
 
 
+**For all of the words, title = “Political economy”** 
 
+UI option=all of these words
+URL: https://catalog.hathitrust.org/Search/Home?adv=1&setft=true&ft=ft&lookfor%5B%5D=**economic+political**&type%5B%5D=title
+Solr query:
+`q = (title_ab:(politicaleconomy)^25000 OR title_a:(politicaleconomy)^15000 OR titleProper:(politicaleconomy*)^8000 OR titleProper:("political economy")^1200 OR titleProper:(political AND economy)^120 OR title_topProper:("political economy")^600 OR title_topProper:(political AND economy)^60 OR title_restProper:("political economy")^400 OR title_restProper:(political AND economy)^40 OR series:("political economy")^500 OR series:(political AND economy)^50 OR series2:("political economy")^500 OR series2:(political AND economy)^50 OR title:(political AND economy)^30 OR title_top:(political AND economy)^20 OR title_rest:(political AND economy)^1)`
+
+**For any of the words, title = “Political economy”**
+
+UI option=any of these words
+URL: https://catalog.hathitrust.org/Search/Home?adv=1&setft=true&ft=ft&lookfor%5B%5D=**economic+OR+political**&type%5B%5D=title
+Solr query: 
+`q = (title_ab:(politicaloreconomy)^25000 OR title_a:(politicaloreconomy)^15000 OR titleProper:(politicaloreconomy*)^8000 OR titleProper:("political OR economy")^1200 OR titleProper:(political OR economy)^120 OR title_topProper:("political OR economy")^600 OR title_topProper:(political OR economy)^60 OR title_restProper:("political OR economy")^400 OR title_restProper:(political OR economy)^40 OR series:("political OR economy")^500 OR series:(political OR economy)^50 OR series2:("political OR economy")^500 OR series2:(political OR economy)^50 OR title:(political OR economy)^30 OR title_top:(political OR economy)^20 OR title_rest:(political OR economy)^1)
+        ))
+`
+
+**For this exact phrase, title = “Political economy”**
+
+UI option: this exact phrase
+URL: https://catalog.hathitrust.org/Search/Home?adv=1&setft=true&ft=ft&lookfor%5B%5D=**%22economic+political%22**&type%5B%5D=title
+Solr query:
+`q = (title_ab:(politicaleconomy)^25000 OR title_a:(politicaleconomy)^15000 OR titleProper:(politicaleconomy*)^8000 OR titleProper:("political economy")^1200 OR titleProper:("political economy")^120 OR title_topProper:("political economy")^600 OR title_topProper:("political economy")^60 OR title_restProper:("political economy")^400 OR title_restProper:("political economy")^40 OR series:("political economy")^500 OR series:("political economy")^50 OR series2:("political economy")^500 OR series2:("political economy")^50 OR title:("political economy")^30 OR title_top:("political economy")^20 OR title_rest:("political economy")^1)
+        )
+`
+* Establishing the connection to Solr server. Instantiate `SolrConnection()` that is implemented in `sys/SolrConnection.php`
+* Calling the function `send(args)`, that receives the `$args` parameter to query Solr and returns Solr response through `HTTP_Request2` library. The Solr URL is defined in `conf/solrURL.ini`. 
 
 #### Full-Text Filter
 ```php
@@ -696,11 +729,7 @@ $solrQuery .= ' AND rights:(1 OR 2 OR 3 OR 4 OR 5 OR 6 OR 7 OR 8)';
 (etc. - see HathiTrust rights attribute spec)
 ```
 
-#### Default Search Behavior
-- **Default field:** AllFields (title, author, subject, full text)
-- **Default operator:** AND (configurable)
-- **Default sort:** Relevance
-- **Pagination:** 20 results per page (configurable)
+
 
 ### 3. Record Display Rules
 
