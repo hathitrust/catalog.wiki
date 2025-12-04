@@ -62,21 +62,16 @@ The documentation lists some sys/ classes but omits several important ones:
 - **MergedItemSet.php** - Item set merging logic
 - **Normalize.php** - Normalization utilities (large file)
 - **QObj.php** - Query object
-- **SIP2.php** - SIP2 library protocol client (30KB file, likely unused for HathiTrust)
 - **Hathi/** - Directory not documented
 
 ## Undocumented Service Actions
 
 ### Search Module - Undocumented Actions:
 - **Error.php** - Error handling page
-- **FAQ.php** - FAQ page (simple template display)
-- **History.php** - Search history (uses insecure unserialize on cookie!)
-- **OpenSearch.php** - OpenSearch API endpoint
-- **Suggest.php** - Autocomplete/suggestions
 
 
 ### Record Module - Undocumented Actions:
-- **Cite.php** - Citation display
+- **Cite.php** - Citation display - We use it
 - **Description.php** - Description display
 - **Details.php** - Details display
 - **FilterFormat.php** - Format filtering
