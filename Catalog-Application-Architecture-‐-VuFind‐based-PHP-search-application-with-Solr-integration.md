@@ -4,6 +4,15 @@
 **Date:** November 17, 2025
 **Application:** HathiTrust Digital Library Catalog (VuFind-based)
 
+How to run the playwright tests updating Firebird before
+
+`rm -rf firebird-common
+git clone git@github.com:hathitrust/firebird-common.git
+docker compose run firebird npm i
+docker compose run firebird 
+docker compose build
+docker compose run --rm playwright`
+
 ---
 
 ## Table of Contents
