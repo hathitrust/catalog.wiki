@@ -11,7 +11,8 @@ git clone git@github.com:hathitrust/firebird-common.git
 docker compose run firebird npm i
 docker compose run firebird 
 docker compose build
-docker compose run --rm playwright`
+docker compose run --rm playwright
+`
 
 ---
 
