@@ -709,7 +709,8 @@ Solr query:
         )
 `
 
-- Tokenize search string - `Solr.php/tokenizeInput()`
+#### Tokenize search string - `Solr.php/tokenizeInput()`
+
 Based on a regular expression splits the user search string into tokens. Quoted phrases are preserving as well as other non-space sequence. 
 Iterate tokens in order building `$newWords`. If the current token is exactly `OR`, `AND`, or `NOT` and there is at least one existing token in `$newWords`, the code appends `<OP>` `<nextToken>` to the last entry in `$newWords` and skips the next token (increments `$i`).
 Otherwise the token is added as a new element of `$newWords`.
