@@ -36,7 +36,7 @@ docker compose run --rm playwright
 - **Pattern:** Front Controller + Module/Action MVC
 - **Primary Purpose:** Digital library catalog search interface for HathiTrust
 - **Search Engine:** Apache Solr
-- **Template Engine:** Smarty 2/3
+- **Template Engine:** Smarty 3
 - **Session Management:** Custom database-backed sessions (DSession)
 
 ### Technology Stack
@@ -154,7 +154,7 @@ $session = VFSession::instance();
 4. `DSession` (sys/DSession.php):
    - Checks for existing session cookie
    - If exists: loads session data from MySQL
-   - If not: creates a new session with UUID, stores in the database
+   - If not: creates a new session with UUID, stores it in the database
    - Sets session cookie: `htcatalog` with HttpOnly flag
 
 **Database Table:** `sessions`
@@ -183,7 +183,7 @@ $interface->assign('regular_url', ...);
 
 **UInterface (sys/Interface.php:24):**
 - Extends the Smarty template engine
-- Sets up template directories based on theme
+- Sets up template directories based on theme - `/catalog/interface/themes/firebird`
 - Registers custom template functions: `translate`, `char`
 - Assigns global variables (site config, paths, session)
 - Loads Firebird manifest (if available)
@@ -251,10 +251,6 @@ if (isset($_REQUEST['metas'])) {
   "mapped_institution_code": "ins_code"
 }
 ```
-
-**Debug Parameters:**
-- `?etas=instcode` - Fake institution code for testing
-- `?metas=instcode` - Fake mapped institution for testing
 
 ---
 
@@ -521,7 +517,6 @@ Method: Home->launch()
    ├─ setup()
    │   ├─ Create SearchStructure (services/Search/SearchStructure.php) that creates the variable `$ss` to store the mapping of UI fields to Solr facet fields
    │   └─ Connect to Solr (engine from config)
-   │
    └─ launch()
        ├─ Check if search parameters exist
        ├─ Call search() method
@@ -533,8 +528,7 @@ Method: Home->launch()
            │   ├─ Institution-based access (from HTStatus)
            │   ├─ Full-text only filter (if enabled)
            │   └─ HathiTrust collection filters
-           │
-           ├─ Build Solr query
+           ├─ Build Solr query   
            ├─ Execute search via Solr class
            ├─ Process results:
            │   ├─ Pagination
@@ -637,10 +631,10 @@ if ($htstatus->institution_code != "Guest") {
 #### Search components
 - Search is started on `index.php`
 
-In `services/Search/SearchStructure.php` is created a `SearchStructure` object to maps the UI fields to the Solr fields. The structure is stored on the variable `$ss`. These class is responsable to extract from the URL the parameters used to create the Solr query.
+In `services/Search/SearchStructure.php` is created a `SearchStructure` object to maps the UI fields to the Solr fields. The structure is stored on the variable `$ss`. These class is responsible to extract from the URL the parameters used to create the Solr query.
 
 ```e.g. https://catalog.hathitrust.org/Search/Home?adv=1&setft=true&ft=ft&**lookfor**%5B%5D=table&**type**%5B%5D=all
-extract `lookfor`=table and `type`=all
+extract `lookfor`=table and `type`=all. The value in lookfor is use to create the `q` parameter of Solr query.
 ```
 * type could be title, author, subject, ISBN, ISSN, OCL, Publisher, Series title. all is all the fields.
 
@@ -652,7 +646,7 @@ The output of `services/Search/SearchStructure.php` is the variable `$ss` that i
   1. `dismax`: The dismax search method uses the function `dismaxSearchArguments` to retrieve the config data from [conf/dismaxsearchspecs.yaml](https://github.com/hathitrust/catalog/blob/main/conf/dismaxsearchspecs.yaml).
   2. `standard`: The standard search method uses the function `searchArguments` to retrieve the fields from the config file [conf/searchspecs.yaml](https://github.com/hathitrust/catalog/blob/main/conf/searchspecs.yaml) 
   - In the searchspecs config files are defined the searchable fields.
-  - The functions `dismaxSearchArguments` and `searchArguments` create the `$args` variable based on the passed `SearchStructure`, `$args` is an array of (key, value) duples used to build the Solr query. The Solr fields created in these functions are `q, pf, qf, pf1, qt and mm`
+  - The functions `dismaxSearchArguments` and `searchArguments` create the `$args` variable based on the passed `SearchStructure`, `$args` is an array of (key, value) duplex used to build the Solr query. The Solr fields created in these functions are `q, pf, qf, pf1, qt and mm`
 * Updating `$args` variable adding all the parameters used to query Solr. See below the format of `args`.
 
 ```[ ['qt', null]
@@ -666,13 +660,12 @@ The output of `services/Search/SearchStructure.php` is the variable `$ss` that i
          "ht_availability:\"Full text\""
       ]
 
-
 ]
 ,['start', 0]
 ,['rows', '100']
 ]
 ```
-- The function `standardSearchComponents()` implements the process to build the Solr string query. The function `build_and_or_onephrase()` generates variations of queries value like below:
+- The function `standardSearchComponents()` implements the process to build the Solr string query. The function `build_and_or_onephrase()` generates variations of queries value like below. This function is also responsible to 1) remove illegal characters e.g. /, {, }, 2) tokenize the search string  
 
 
 ```{
@@ -715,6 +708,13 @@ Solr query:
 `q = (title_ab:(politicaleconomy)^25000 OR title_a:(politicaleconomy)^15000 OR titleProper:(politicaleconomy*)^8000 OR titleProper:("political economy")^1200 OR titleProper:("political economy")^120 OR title_topProper:("political economy")^600 OR title_topProper:("political economy")^60 OR title_restProper:("political economy")^400 OR title_restProper:("political economy")^40 OR series:("political economy")^500 OR series:("political economy")^50 OR series2:("political economy")^500 OR series2:("political economy")^50 OR title:("political economy")^30 OR title_top:("political economy")^20 OR title_rest:("political economy")^1)
         )
 `
+
+- Tokenize search string - `Solr.php/tokenizeInput()`
+Based on a regular expression splits the user search string into tokens. Quoted phrases are preserving as well as other non-space sequence. 
+Iterate tokens in order building `$newWords`. If the current token is exactly `OR`, `AND`, or `NOT` and there is at least one existing token in `$newWords`, the code appends `<OP>` `<nextToken>` to the last entry in `$newWords` and skips the next token (increments `$i`).
+Otherwise the token is added as a new element of `$newWords`.
+Effect: `['alpha', 'OR', 'beta'] → ['alpha OR beta']`.
+
 * Establishing the connection to Solr server. Instantiate `SolrConnection()` that is implemented in `sys/SolrConnection.php`
 * Calling the function `send(args)`, that receives the `$args` parameter to query Solr and returns Solr response through `HTTP_Request2` library. The Solr URL is defined in `conf/solrURL.ini`. 
 
@@ -737,8 +737,6 @@ $solrQuery .= ' AND rights:(1 OR 2 OR 3 OR 4 OR 5 OR 6 OR 7 OR 8)';
 8 = CC BY-NC-SA
 (etc. - see HathiTrust rights attribute spec)
 ```
-
-
 
 ### 3. Record Display Rules
 
@@ -779,6 +777,21 @@ Available styles (`services/Record/Cite.php`):
 - Create author list for APA style
 
 
+### 6. Show similar records (`services/Record/Record.php`):
+
+Using the function `getMoreLikeThis` in `Solr.php` to build and run a Solr "more like this" style query for the current record and returns a structured list of similar records. Record.php calls it and assigns the returned `['record']` array to the template as the "Similar Records" result.
+
+**Input**: Takes the current record (usually the full record array/object) and the current record id.
+**Process**: 
+- Extracts representative fields from the record (title, authors, subjects, possibly isbn/issn or combined text) to use as the seed for similarity.
+- Build a Solr MLT / similarity request
+* Constructs Solr parameters such as mlt.fl (fields to compare), mlt.mintf, mlt.mindf, mlt.maxqt / rows, and possibly q or qf depending on whether it uses the MoreLikeThis handler or builds a manual similarity query.
+* Escapes/quotes literal values (via quoteFilterValue) so user content or record text with \, " or ~ does not break the Lucene query.
+* Adds filters such as NOT ht_rightscode:"tombstone", NOT deleted:"true", and excludes the current id (e.g. -id:"000000123").
+Output:
+- Sends the request to Solr, receives JSON results, and maps each hit to a minimal record structure (id, score, title/snippet and possibly other fields).Often returns an array like ['record' => [ ...hit records... ], 'numFound' => N] so callers can use ['record'].
+
+**Business Rule:** For the current record should a list of a Similar records retrieved from Solr.
 
 ---
 
@@ -1182,7 +1195,6 @@ interface/
    {$query}
    {$configArray}
    {$session}
-   {$user}
 ```
 
 ---
@@ -1380,7 +1392,6 @@ $interface->assign('my_var', $value);
 - **VuFind:** Open-source library discovery interface - [VuFind-](https://vufind.org/vufind/)
 - **Solr:** Apache Solr search platform
 - **Shibboleth:** SAML-based SSO authentication system
-- **Project UNICORN:** HathiTrust's research interface
 - **MARC:** Machine-Readable Cataloging (bibliographic record format)
 
 ---
