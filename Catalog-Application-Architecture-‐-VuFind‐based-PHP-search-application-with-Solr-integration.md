@@ -642,7 +642,7 @@ The output of `services/Search/SearchStructure.php` is the variable `$ss` that i
 
 See below some examples of `$ss`
 
-`// Sample $ss arrays as produced by _fillFromHash()
+```// Sample $ss arrays as produced by _fillFromHash()
 
 // 1) Single-term free-text search (type omitted -> 'all')
 $ss1 = array(
@@ -663,7 +663,8 @@ $ss3 = array(
     array('subject', 'physics', 'and'),
     array('callnumber', 'QA76') // last element only two entries
 );
-// $ss3[0][0] == 'subject'`
+// $ss3[0][0] == 'subject'
+```
 
 `sys/Solr.php` has the following responsibilities:
 
