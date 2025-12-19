@@ -669,7 +669,7 @@ $ss3 = array(
 `sys/Solr.php` has the following responsibilities:
 
 * Implementing two search module
-  1. `dismax`: The dismax search method uses the function `dismaxSearchArguments` to retrieve the config data from [conf/dismaxsearchspecs.yaml](https://github.com/hathitrust/catalog/blob/main/conf/dismaxsearchspecs.yaml).
+  1. `edismax`: The edismax search method uses the function `dismaxSearchArguments` to retrieve the config data from [conf/dismaxsearchspecs.yaml](https://github.com/hathitrust/catalog/blob/main/conf/dismaxsearchspecs.yaml).
   2. `standard`: The standard search method uses the function `searchArguments` to retrieve the fields from the config file [conf/searchspecs.yaml](https://github.com/hathitrust/catalog/blob/main/conf/searchspecs.yaml) 
   - In the searchspecs config files are defined the searchable fields.
   - The functions `dismaxSearchArguments` and `searchArguments` create the `$args` variable based on the passed `SearchStructure`, `$args` is an array of (key, value) duplex used to build the Solr query. The Solr fields created in these functions are `q, pf, qf, pf1, qt and mm`
