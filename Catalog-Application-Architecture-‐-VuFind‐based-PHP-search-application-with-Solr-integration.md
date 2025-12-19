@@ -640,6 +640,31 @@ extract `lookfor`=table and `type`=all. The value in lookfor is use to create th
 
 The output of `services/Search/SearchStructure.php` is the variable `$ss` that is used in `sys/Solr.php` to create the Solr query.
 
+See below some examples of `$ss`
+
+`// Sample $ss arrays as produced by _fillFromHash()
+
+// 1) Single-term free-text search (type omitted -> 'all')
+$ss1 = array(
+    array('all', 'history of science')
+);
+// $ss1[0][0] == 'all'
+
+// 2) Multi-term search: earlier elements include a boolean, final element has no boolean
+$ss2 = array(
+    array('title', 'Quantum Theory', 'and'),
+    array('author', 'Planck', 'or'),
+    array('all', 'relativity') // last element: no [2]
+);
+// $ss2[0][0] == 'title'
+
+// 3) Mixed explicit/implicit types; code ensures the last entry's boolean is removed
+$ss3 = array(
+    array('subject', 'physics', 'and'),
+    array('callnumber', 'QA76') // last element only two entries
+);
+// $ss3[0][0] == 'subject'`
+
 `sys/Solr.php` has the following responsibilities:
 
 * Implementing two search module
