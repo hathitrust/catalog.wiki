@@ -13,15 +13,18 @@ The components will be abbreviated as follows:
  - **qf** query field, in `{recordid, sysid, oclc, htid, issn, isbn, lccn, umid}`
  - **qv** query value, such as `mdp.001`
  - **Q** which is **qf** combined with **qv**, e.g., `htid:mdp.001`
+   - **Q** may have multiple values for a field, e.g., `htid:mdp.001|mdp.002` (treated as an OR?)
+   - **Q** may have multiple fields, e.g., `htid:mdp.001;oclc:45678` (treated as an AND? -- check the public docs to confirm this)
+   - The exact semantics are not entirely clear from the documentation, and are buried in the code
 
 In order of appearance in `.htaccess` they are:
  - **b/t/Q**
-   - e.g. /api/volumes/brief/json/htid:mdp.39015048895836
-   - **Q** may have complex values for a field, e.g., `htid:mdp.001|mdp.002` (treated as an OR)
-   - **Q** may have multiple fields, e.g., `htid:mdp.001;oclc:45678` (treated as an AND? -- check the public docs to confirm this)
+   - e.g. /api/volumes/full/json/htid:mdp.39015048895836
+   - This form can be used to perform more complex queries with **Q**
+   - The public documentation calls this "The multi-id request format"
  - **b/qf/qv.t**
-   - e.g. /api/volumes/htid/mdp.39015048895836.json
-   - The public documentation calls this "Simple, single-identifier API"
+   - e.g. /api/volumes/full/htid/mdp.39015048895836.json
+   - The public documentation calls this the "Simple, single-identifier API"
  - **t/Q**
    - implies brevity `brief`
    - FIXME: warnings in https://catalog.hathitrust.org/api/volumes/htid/mdp.39015004074095.json
