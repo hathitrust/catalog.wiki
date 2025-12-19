@@ -1,7 +1,34 @@
 
 This API enables some endpoints to support catalog search in libraries. 
 
-Main code: https://github.com/hathitrust/catalog/blob/main/static/api/volumes.php
+ - Main code: https://github.com/hathitrust/catalog/blob/main/static/api/volumes.php
+ - Public Documentation: https://www.hathitrust.org/member-libraries/resources-for-librarians/data-resources/bibliographic-api/
+
+The rewrite rules in `.htaccess` are responsible for mapping `api/volumes/...` endpoints into `static/api/volumes.php?...` URLs
+
+There are four variations on Bib API endpoints.
+The components will be abbreviated as follows:
+ - **b** brevity, usually but not always enforced to be in `{brief, full}`
+ - **t** type, the output format, typically `json` but also `{html, inlinehtml, oclcscrape}` depending on the variation
+ - **qf** query field, in `{recordid, sysid, oclc, htid, issn, isbn, lccn, umid}`
+ - **qv** query value, such as `mdp.001`
+ - **Q** which is **qf** combined with **qv**, e.g., `htid:mdp.001`
+
+In order of appearance in `.htaccess` they are:
+ - **b/t/Q**
+   - e.g. /api/volumes/brief/json/htid:mdp.39015048895836
+   - **Q** may have complex values for a field, e.g., `htid:mdp.001|mdp.002` (treated as an OR)
+   - **Q** may have multiple fields, e.g., `htid:mdp.001;oclc:45678` (treated as an AND? -- check the public docs to confirm this)
+ - **b/qf/qv.t**
+   - e.g. /api/volumes/htid/mdp.39015048895836.json
+   - The public documentation calls this "Simple, single-identifier API"
+ - **t/Q**
+   - implies brevity `brief`
+   - FIXME: warnings in https://catalog.hathitrust.org/api/volumes/htid/mdp.39015004074095.json
+ - **qf/qv.t**
+   - implies brevity `brief`
+   - FIXME: warnings in https://catalog.hathitrust.org/api/volumes/json/htid:mdp.39015004074095
+  
 
 Valid Query Fields
 
