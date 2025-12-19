@@ -10,6 +10,7 @@ There are four variations on Bib API endpoints.
 The components will be abbreviated as follows:
  - **b** brevity, usually but not always enforced to be in `{brief, full}`
  - **t** type, the output format, typically `json` but also `{html, inlinehtml, oclcscrape}` depending on the variation
+   - _TODO: `volumes.php` has no provision to emit `html` or `inlinehtml` so the rewrite rules are likely out of date_
  - **qf** query field, in `{recordid, sysid, oclc, htid, issn, isbn, lccn, umid}`
  - **qv** query value, such as `mdp.001`
  - **Q** which is **qf** combined with **qv**, e.g., `htid:mdp.001`
