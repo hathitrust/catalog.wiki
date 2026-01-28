@@ -111,7 +111,6 @@ require_once 'sys/GeoIP.php'; // Geo-location
 // index.php line 42
 PEAR::setErrorHandling(PEAR_ERROR_CALLBACK, 'handlePEARError');
 ```
-**Note**: The technique used for the legacy PEAR package installed via Composer.
 
 **Purpose:** Global error handler for PEAR errors → displays error template
 
@@ -130,7 +129,7 @@ $configArray = parse_ini_file('conf/config.ini', true);
 
 #### Step 2.2: Host-Specific Configuration
 ```php
-// index.php lines 59-71
+// index.php lines 51-65
 $hn = $_SERVER['HTTP_HOST'];
 if (isset($configArray[$hn])) {
   foreach ($configArray[$hn] as $key => $val) {
@@ -149,7 +148,7 @@ if (isset($configArray[$hn])) {
 
 #### Step 3.1: Session Creation
 ```php
-// index.php line 70
+// index.php line 67
 $session = VFSession::instance();
 ```
 
@@ -165,7 +164,7 @@ $session = VFSession::instance();
 
 **Database Table:** `sessions`
 ```sql
-CREATE TABLE sessions (
+CREATE TABLE vufind (
   id VARCHAR(255),
   cookie VARCHAR(255),
   expires INT,
@@ -179,7 +178,7 @@ CREATE TABLE sessions (
 
 #### Step 4.1: Interface (Templating) Setup
 ```php
-// index.php lines 82-88
+// index.php lines 69-77
 $authspecs = AuthSpecs::singleton();
 $interface = new UInterface();
 $interface->assign('machine', $_SERVER['SERVER_ADDR']);
@@ -199,7 +198,7 @@ $interface->assign('regular_url', ...);
 ### Phase 5: Geographic Location Detection
 
 ```php
-// index.php lines 95-104
+// index.php lines 80-101
 if (!$session->is_set('country')) {
   $geoip = new GeoIP($configArray['GeoIP']['path']);
   $country = $geoip->ip_to_iso($_SERVER['REMOTE_ADDR']);
@@ -212,15 +211,16 @@ if (!$session->is_set('country')) {
 }
 ```
 
-**Business Rule: Geographic Access Control**
-- **Purpose:** HathiTrust has different access rights for USA vs international users
+**Business Rule: Geographic Control**
+- **Purpose:** HathiTrust offers different access rights for users in the USA compared to international users. 
+- The user's geographic location will simply influence which results are shown to them, based on where they are.
 - Uses MaxMind GeoIP database
 - Stores in session (only checked once per session)
 - Can be overridden via `?intl=true` or `?intl=false` parameter
 
 **Why This Matters:**
 - Copyright restrictions differ by country
-- Full-text access varies by location
+- Full-text shown results vary by location
 - Affects search result filtering
 
 ---
@@ -228,14 +228,8 @@ if (!$session->is_set('country')) {
 ### Phase 6: HathiTrust Authentication Status
 
 ```php
-// index.php lines 121-127
+// index.php lines 1104-115
 $htstatus = new HTStatus();
-if (isset($_REQUEST['etas'])) {
-  $htstatus->fakefill($_REQUEST['etas']);
-}
-if (isset($_REQUEST['metas'])) {
-  $htstatus->fakefill_mapped($_REQUEST['metas']);
-}
 ```
 
 **HTStatus (sys/HTStatus.php):**
@@ -260,7 +254,7 @@ if (isset($_REQUEST['metas'])) {
 
 ---
 
-### Phase 7: System Availability Check
+### Phase 7: System Availability Check --- **To Fix**: if we were to set System.available = false in the config, it would just be an error because there is no "unavailable.tpl" in the repository
 
 ```php
 // index.php lines 139-142
@@ -279,7 +273,7 @@ if (!$configArray['System']['available']) {
 ### Phase 8: Solr Configuration
 
 ```php
-// index.php lines 148-151
+// index.php lines 130-133
 if (isset($configArray['Index']['urlFile'])) {
   $configSolrURL = parse_ini_file("conf/" . $configArray['Index']['urlFile']);
   $configArray['Index']['url'] = $configSolrURL['url'];
@@ -295,7 +289,7 @@ if (isset($configArray['Index']['urlFile'])) {
 ### Phase 9: HathiTrust Collections Loading
 
 ```php
-// index.php line 157
+// index.php line 139
 $HT_COLLECTIONS = eval(file_get_contents($configArray['Site']['facetDir'] . '/ht_collections.php'));
 ```
 
@@ -308,7 +302,7 @@ $HT_COLLECTIONS = eval(file_get_contents($configArray['Site']['facetDir'] . '/ht
 ### Phase 10: Internationalization (i18n)
 
 ```php
-// index.php lines 162-169
+// index.php lines 144-151
 if (isset($_POST['mylang'])) {
     $language = $_POST['mylang'];
     setcookie('language', $language, null, '/');
@@ -323,6 +317,12 @@ setlocale(LC_MONETARY, $configArray['Site']['locale']);
 1. POST parameter `mylang`
 2. Cookie `language`
 3. Default from config
+4. $translator is accessed via the global keyword in `sys/Interface.php` inside the translate function.
+5. This `translate()` function is registered as a `Smarty plugin` in the UInterface constructor (sys/Interface.php line 55):
+
+```php
+$this->registerPlugin('function', 'translate', 'translate');
+```
 
 **Supported:** Multiple languages via translation files in `lang/` directory
 
@@ -331,7 +331,7 @@ setlocale(LC_MONETARY, $configArray['Site']['locale']);
 ### Phase 11: Security - XSS Prevention
 
 ```php
-// index.php lines 215-226
+// index.php lines 197-208
 foreach ($_REQUEST as $key => $val) {
   unset($_REQUEST[$key]);
   $key = preg_replace('/>/', '', $key);
@@ -348,15 +348,15 @@ foreach ($_REQUEST as $key => $val) {
 
 **Security Rule:** Remove `>` character from all request parameters
 - Prevents basic XSS attacks
-- Applied globally to all GET/POST/COOKIE parameters
+- Applied globally to all `GET/POST/COOKIE` parameters
 - **Note:** Crude approach, should be replaced with proper input validation
 
 ---
 
-### Phase 12: Full-Text Only Mode (Project UNICORN)
+### Phase 12: Full-Text Only Mode
 
 ```php
-// index.php lines 241-258
+// index.php lines 223-240
 if (isset($_REQUEST['ft']) && $_REQUEST['ft'] == 'ft') {
   $interface->assign('is_fullview', true);
   $htftonly = true;
@@ -379,14 +379,13 @@ if ($session->get('htftonly')) {
 - **`?ft=ft`** - Current search is full-text only
 - **`?setft`** - Persist setting to session (sticky checkbox)
 - **Purpose:** Allow users to limit searches to full-view content only
-- Used by HathiTrust Research Center for accessible materials
 
 ---
 
-### Phase 13: Search Type Mapping
+### Phase 13: Search Type Mapping -- **To Fix** - _That seems legacy code that could be removed_
 
 ```php
-// index.php lines 267-288
+// index.php lines 249-270
 if (isset($_REQUEST['searchtype'])) {
   $_REQUEST['type'] = $_REQUEST['searchtype'];
   $interface->assign('searchtype', $_REQUEST['searchtype']);
@@ -399,9 +398,8 @@ if (count($ss->search) == 1) {
 }
 ```
 
-**Purpose:** Map external search parameters to internal format
-- `searchtype` parameter from Project UNICORN interface
-- `SearchStructure` parses complex search queries
+**Purpose:** Map external search parameters (URL) to internal format
+- `SearchStructure` Transform the input query into the structure used to build the Solr query
 - Makes search parameters available to templates
 
 ---
@@ -409,7 +407,7 @@ if (count($ss->search) == 1) {
 ### Phase 14: Module & Action Routing
 
 ```php
-// index.php lines 296-298
+// index.php lines 278-280
 $module = 'Search';
 $module = (isset($_GET['module'])) ? $_GET['module'] : $module;
 $action = (isset($_GET['action'])) ? $_GET['action'] : 'Home';
@@ -422,6 +420,7 @@ URL: /Search/Home?lookfor=test
      module  action
 
 Default: module=Search, action=Home
+Each action is a PHP files organized inside folders that are the modules.  
 ```
 
 **Available Modules:**
@@ -442,7 +441,7 @@ services/
 ### Phase 15: Global Template Variables
 
 ```php
-// index.php lines 306-320
+// index.php lines 389-301
 $interface->assign('configArray', $configArray);
 $interface->assign('userLang', $language);
 $interface->assign('inst', $session->get('inst'));
@@ -457,6 +456,7 @@ $interface->assign('handle_prefix', $configArray['Site']['handle_prefix']);
 ```
 
 **Purpose:** Make key objects/data available to all templates
+
 - Configuration
 - Session data
 - Routing info
@@ -467,7 +467,7 @@ $interface->assign('handle_prefix', $configArray['Site']['handle_prefix']);
 ### Phase 16: Controller Dispatch
 
 ```php
-// index.php lines 327-337
+// index.php lines 308-318
 if (is_readable("services/$module/$action.php")) {
     require_once "services/$module/$action.php";
     if (class_exists($action)) {
