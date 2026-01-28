@@ -45,18 +45,20 @@ docker compose run --rm playwright
 │         User Browser (HTTP/HTTPS)       │
 └────────────────┬────────────────────────┘
                  │
-┌────────────────▼────────────────────────┐
-│         Nginx (Reverse Proxy)           │
-└────────────────┬────────────────────────┘
+┌────────────────▼───────────────────────────────────────┐
+│             Web servers                                |
+│        Development - Nginx (Reverse Proxy) + PHP-FPM   |           
+│       Production  - Apache + mod_php                   |
+└────────────────┬───────────────────────────────────────│
                  │
 ┌────────────────▼────────────────────────┐
-│       PHP 7.4 + PHP-FPM                 │
-│    ┌─────────────────────────────┐      │
-│    │    index.php (Entry Point)  │      │
-│    │    ├─ Module/Action Router  │      │
-│    │    ├─ Services Layer         │      │
-│    │    └─ System Classes (sys/)  │      │
-│    └─────────────────────────────┘      │
+│                PHP 8.4                  │
+│    ┌──────────────────────────────┐     │
+│    │    index.php (Entry Point)   │     │
+│    │    ├─ Module/Action Router   │     │
+│    │    ├─ Services Layer         │     │
+│    │    └─ System Classes (sys/)  │     │
+│    └──────────────────────────────┘     │
 └────────────────┬────────────────────────┘
                  │
     ┌────────────┼────────────┐
@@ -79,33 +81,37 @@ docker compose run --rm playwright
 ```php
 // index.php lines 21-27
 ini_set('date.timezone', 'America/Detroit');
-require_once 'PEAR.php';
+require_once 'vendor/autoload.php';
 // Load core system libraries
 ```
 
-**Purpose:** Initialize the PHP environment and load PEAR. PEAR is a framework and distribution system for reusable PHP components.
+**Purpose:** Initialize the PHP environment. Composer is the dependency manager used to define and install third-party code.
 
 #### Step 1.2: Core Library Loading
 ```php
-// index.php lines 29-39
-require_once 'sys/Interface.php';      // Smarty templating
-require_once 'sys/Translator.php';     // i18n support - process to easily adapt to various languages and regions.
-require_once 'sys/VFSession.php';      // Session management
-require_once 'sys/HTStatus.php';       // HathiTrust auth status
+// index.php lines 26-36
+
+require_once 'vendor/autoload.php'; // Automatically loads the classes and libraries required by Catalog
+require_once 'sys/Interface.php'; // Smarty templating
+require_once 'sys/Translator.php'; // i18n support - process to easily adapt to various languages and regions.
+require_once 'sys/VFSession.php'; // Session management
+require_once 'sys/HTStatus.php'; // HathiTrust auth status
 require_once 'services/Record/RecordUtils.php';
 require_once 'services/Search/SearchStructure.php'; // Mapping UI fields to Solr facet fields
 require_once 'sys/SolrConnection.php'; // Solr client
-require_once 'sys/Solr.php';           // Solr interface
-require_once 'sys/GeoIP.php';          // Geo-location
+require_once 'sys/Solr.php'; // Solr interface
+require_once 'sys/GeoIP.php'; // Geo-location
+
 ```
 
 **Purpose:** Load all required system classes before execution
 
-#### Step 1.3: Error Handling Setup
+#### Step 1.3: Global Error Handling Setup 
 ```php
-// index.php line 48
+// index.php line 42
 PEAR::setErrorHandling(PEAR_ERROR_CALLBACK, 'handlePEARError');
 ```
+**Note**: The technique used for the legacy PEAR package installed via Composer.
 
 **Purpose:** Global error handler for PEAR errors → displays error template
 
