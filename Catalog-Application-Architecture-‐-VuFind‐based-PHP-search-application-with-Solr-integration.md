@@ -558,7 +558,7 @@ Method: Home->launch()
 
 ## Business Rules & Logic
 
-### 1. Access Control Rules
+### 1. Authorization and Session Context for the application
 
 HathiTrust's access control model is:
 
