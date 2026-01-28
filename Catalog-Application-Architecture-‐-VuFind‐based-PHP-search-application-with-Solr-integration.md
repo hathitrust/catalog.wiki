@@ -504,9 +504,9 @@ Method: Home->launch()
 ### Typical Search Request Flow
 
 ```
-1. User visits: /Search/Home?lookfor=science&type=AllFields
+1. User visits: `/Search/Home?lookfor=science&type=AllFields`
 
-2. BOOTSTRAP (index.php)
+2. BOOTSTRAP (`index.php`)
    ├─ Load config
    ├─ Initialize session (check cookie, load from DB)
    ├─ Detect geolocation (USA vs international)
@@ -517,17 +517,17 @@ Method: Home->launch()
 3. ROUTING
    ├─ module = "Search"
    ├─ action = "Home"
-   └─ Dispatch to services/Search/Home.php
+   └─ Dispatch to `services/Search/Home.php`
 
 4. CONTROLLER (Home class)
    ├─ setup()
-   │   ├─ Create SearchStructure (services/Search/SearchStructure.php) that creates the variable `$ss` to store the mapping of UI fields to Solr facet fields
+   │   ├─ Create SearchStructure (`services/Search/SearchStructure.php`) that creates the variable `$ss` to store the mapping of UI fields to Solr query and facet fields
    │   └─ Connect to Solr (engine from config)
    └─ launch()
        ├─ Check if search parameters exist
        ├─ Call search() method
        │
-       └─ search() - sys/Solr.php
+       └─ search() - `sys/Solr.php`
            ├─ Parse search parameters (lookfor, type, filters)
            ├─ Apply business rules:
            │   ├─ Geographic filters (USA vs international)
@@ -545,7 +545,7 @@ Method: Home->launch()
            └─ Display results template
 
 5. VIEW (Smarty Template)
-   ├─ Load layout.tpl (master template)
+   ├─ Load `layout.tpl` (master template)
    ├─ Include search results template
    ├─ Render HTML
    └─ Send to browser
