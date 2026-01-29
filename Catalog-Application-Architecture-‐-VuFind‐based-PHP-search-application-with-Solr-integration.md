@@ -613,7 +613,7 @@ For example, `RecordUtils` uses it to check if an item is "held by the user's in
     3. It sets the `is_emergency_access` flag on the result object.
     4. The Smarty templates (e.g., `view.tpl`, `list-list.tpl`) use this flag to render the appropriate label and effectively authorize the click-through.
 
-### Search components
+### 2. Search components
 
 The Search module begins on `index.php`, with all the implementation details found in sys/Solr.php within the `simplesearch` function. On [this Miro board](https://miro.com/app/board/uXjVGYtwt4U=/?moveToWidget=3458764653213959185&cot=14), you'll find a helpful overview of how user input flows through the system, transforming into a Solr query.
 
@@ -788,7 +788,9 @@ if (/* user has access */) {
 
 ### 4. Export Rules
 
-Available formats (`services/Record/Export.php`):
+The `services/Record/Export.php` file defines the `Export` class, which serves as the controller responsible for generating and outputting bibliographic records in various citation formats.
+
+Available citation formats (`services/Record/Export.php`):
 - **MARC** (original cataloging record)
   1. function: `displayMARC()` retrieve `fullrecord` field from Solr 
   2. URL: https://catalog.hathitrust.org/Record/000596326.marc
@@ -797,6 +799,43 @@ Available formats (`services/Record/Export.php`):
 - **RIS** (citation management)
 - **RefWorks** (citation management)
   1. Access via `HTTP_Request` to https://refworks.proquest.com/learn-more/
+
+**How It Is Used**
+
+- **Routing**: The class is invoked by the application's main controller (`index.php`) when a user requests an export URL.
+- **URL Pattern**: `.../Record/<id>/Export?style=<format>`
+- **Rewrite Rule**: The `.htaccess` file rewrites this path to: `index.php?module=Record&action=Export&id=<id>`, so `index.php` instantiates the Export class (mapping the action "Export" to the class name) and calls its `launch()` method.
+- **Inheritance & Setup**: It extends the Record class (`services/Record/Record.php`). When instantiated, it inherits the 
+`Record` constructor, which automatically retrieves the bibliographic record from `Solr` using the `id` from the request. This setup populates `$this->record` (raw data) and `$this->marcRecord` (parsed MARC object) before the export logic runs.
+
+**How the Outputs Are Exposed**
+
+The class does not return data to the caller. Instead, it directly outputs content to the HTTP response and terminates execution. The 
+`launch()` method switches on the style GET parameter to determine the format:
+
+_**EndNote (?style=endnote)**_: 
+
+- Sets header: Content-type: application/x-inst-for-Scientific-info
+- Calls `endnoteRIS()` to generate and echo an RIS-formatted string (parsed from `conf/risexport.yaml`).
+
+_**RefWorks (?style=refworks)**_:
+
+- Acts as a proxy/redirect. 
+- It constructs a URL to refworks.com, sends a request using HTTP_Request2, and echos the response body directly to the user.
+
+_**MARC (?style=MARC)**_:
+
+- Simply echos request's internal full record string (`$this->record['fullrecord']`).
+
+_**RefWorks Tagged MARC (?style=REF)**_:
+
+- Sets header: Content-type: text/plain; charset=UTF-8
+- Calls `refworksTaggedMarc()` to iterate through the MARC fields and echo them in a specific tagged format.
+
+_**RDF (?style=RDF / default)**_:
+
+- Sets header: Content-type: text/xml
+- Uses PHP's `XSLTProcessor` to transform the MARC XML using `services/Record/xsl/record-rdf.xsl` and echos the resulting XML.
 
 **Business Rule:** Exports always available (bibliographic data is public)
 
