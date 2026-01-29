@@ -689,7 +689,7 @@ $ss3 = array(
    - Unbalanced parentheses, quotes
    - Invalid boost syntax
 
-2. Clean up input queries
+2. Clean up invalid queries
 
 - If the user input is invalid, there are some helpful functions available to remove characters that might cause Solr parser errors or field injection issues. This way, we can ensure everything runs smoothly and safely!
 
@@ -699,7 +699,7 @@ $ss3 = array(
 tokenizeInput('"table chair"~2 "wood table"~1'); --> ['"table chair"~2', '"wood table"~1']
 ```
 
-4. Generate the semantic structure used to create the Solar query.
+4. Generate the semantic structure used to create the Solr query.
 
 ```   
      "onephrase":nature, and history,
@@ -714,7 +714,7 @@ tokenizeInput('"table chair"~2 "wood table"~1'); --> ['"table chair"~2', '"wood 
 
 The function `__buildQueryString()` helps create the Solr query string by taking into account the weights and the specific Solr query for each searchable field, as defined in the configuration files (`config/searchspecs.yaml`).
 
-For example, for title_ab and title_a the following weights and kind of query are defined on the config file.
+For example, for `title_ab` and `title_a` the following weights and kind of query are defined on the config file.
 
 ```
 title:
@@ -728,6 +728,9 @@ See below how the input query, the weights and the kind of query are integrated 
 
 `“title_ab:(politicaloreconomydrama)^25000 OR title_a:(politicaloreconomydrama)^15000”`
 
+On [this confluence page](https://hathitrust.atlassian.net/wiki/spaces/HAT/pages/4300603404/Catalog+query+inventory#:~:text=The%20Solr%20query%20is%20generated%20by%20the%20function%20rawSolrSearch%20in%20Solr.php.) you will see a JSON representation of the final query used on the function `rawSolrSearch` to access to the Solr server.
+
+Below, you'll find examples of how the Solr queries look based on the different options available in the user interface — such as `all of these words`, `any of these words`, and `For this exact phrase`.
 
 **For all of the words, title = “Political economy”** 
 
