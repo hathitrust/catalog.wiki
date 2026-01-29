@@ -560,23 +560,23 @@ Method: Home->launch()
 
 ### 1. Authorization, Session Context and Access Control for the application
 
-It is implemented in sys/HTStatus.php its primiry purpose is to decode and expose user authentication and authorization details stored in the `HTstatus` cookie.
+It is implemented in _sys/HTStatus.php_. Its primary purpose is to decode and expose user authentication and authorization details stored in the _HTstatus_ cookie.
 
 1. **User Authentication** 
-   - The user authenticates is via Shibboleth SSO and it is external to the application.
+   - The user authenticates via Shibboleth SSO and it is external to the application.
    - No user management in catalog application
 
 2. **Session Initialization** 
 
-   - In index.php the HTStatus cookie is used to instantiate the object HTStatus. object properties
-       └─> Sets defaults for unauthenticated users
+   - In _index.php_ the _HTStatus cookie_ is used to instantiate the object HTStatus. The object properties is set
+       defaults for unauthenticated users.
    - HTStatus object storage user details, such as:
-       - institution_code: The user's home institution.
-       - display_name: The user's name.
-       - affiliation: The user's role (e.g., member, imposter, etc.).
-       - auth_type: The method of authentication (e.g., Shibboleth). 
-   - Calculate is the user has Emergency Temporary Access Service (ETAS):
-       - the function `determine_emergency_access` check the x flag in the cookie to determine if the user has "Emergency Access".
+       - _institution_code_: The user's home institution.
+       - _display_name_: The user's name.
+       - _affiliation_: The user's role (e.g., member, imposter, etc.).
+       - _auth_type_: The method of authentication (e.g., Shibboleth). 
+   - Calculate is the user has _Emergency Temporary Access Service (ETAS)_:
+       - the function `determine_emergency_access` check the `x` flag in the cookie to determine if the user has "Emergency Access".
        - The property `$htstatus->emergency_access` is used by RecordUtils to determine if restricted items should be viewable.
 
 3. ** Access Control **
@@ -585,10 +585,9 @@ It is implemented in sys/HTStatus.php its primiry purpose is to decode and expos
 
 For example, `RecordUtils` uses it to check if an item is "held by the user's institution" or if specific roles (like `resourceSharing`) are active, which directly dictates whether full-text links are displayed to the user.
 
-HTStatus.php is central to the logic that modifies search behavior and result labeling based on the user's authentication and authorization state.
-Based on the user's authentication and authorization state staged at `$htstatus` the application dynamically expand "Full Text" results to include items that are temporarily accessible to the specific user (e.g., via Emergency Temporary Access Service - ETAS).
+`HTStatus.php` manages search behavior and result labels based on user authentication and authorization. It dynamically expands "Full Text" results to include temporarily accessible items, such as via ETAS, based on `$htstatus`.
 
-Scenario 1: Modifying the "Full Text" Facet Filter (Search Logic)
+**Scenario 1: Modifying the "Full Text" Facet Filter (Search Logic)**
 
    When a user selects the "Full text" facet in the search interface, $htstatus is used to intercept and rewrite the Solr query to include restricted items that the user is authorized to see.
 
@@ -601,7 +600,7 @@ Scenario 1: Modifying the "Full Text" Facet Filter (Search Logic)
     3. If `$htstatus->emergency_access` or `resourceSharing` is active, it virtually "rewrites" the definition of "Full text" for that query.
     4. It appends an OR clause to the Solr filter to include items held by the user's institution (`print_holdings:<institution_code>`).
 
-Scenario 2: Labeling Individual Results (Display Logic)
+**Scenario 2: Labeling Individual Results (Display Logic)**
 
    `$htstatus` is used to determine the specific access level for each individual record returned, enabling the "Emergency Access" labels and full-text links.
 
