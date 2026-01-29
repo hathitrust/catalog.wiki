@@ -613,19 +613,22 @@ For example, `RecordUtils` uses it to check if an item is "held by the user's in
     3. It sets the `is_emergency_access` flag on the result object.
     4. The Smarty templates (e.g., `view.tpl`, `list-list.tpl`) use this flag to render the appropriate label and effectively authorize the click-through.
 
-#### Search components
-- Search is started on `index.php`
+### Search components
+
+The Search module begins on `index.php`, with all the implementation details found in sys/Solr.php within the `simplesearch` function. On [this Miro board](https://miro.com/app/board/uXjVGYtwt4U=/?moveToWidget=3458764653213959185&cot=14), you'll find a helpful overview of how user input flows through the system, transforming into a Solr query.
 
 In `services/Search/SearchStructure.php` is created a `SearchStructure` object to maps the UI fields to the Solr fields. The structure is stored on the variable `$ss`. These class is responsible to extract from the URL the parameters used to create the Solr query.
 
 ```e.g. https://catalog.hathitrust.org/Search/Home?adv=1&setft=true&ft=ft&**lookfor**%5B%5D=table&**type**%5B%5D=all
-extract `lookfor`=table and `type`=all. The value in lookfor is use to create the `q` parameter of Solr query.
+extract `lookfor`=table and `type`=all. The value in `lookfor` is use to create the `q` parameter of Solr query.
 ```
-* type could be title, author, subject, ISBN, ISSN, OCL, Publisher, Series title. all is all the fields.
+* `type` could be `title, author, subject, ISBN, ISSN, OCL, Publisher, Series title`. `all` is all the fields.
 
-The output of `services/Search/SearchStructure.php` is the variable `$ss` that is used in `sys/Solr.php` to create the Solr query.
+The output of `services/Search/SearchStructure.php` is the variable `$ss` that is used in `sys/Solr.php` to create the Solr query. 
 
-See below some examples of `$ss`
+On [this confluence page](https://hathitrust.atlassian.net/wiki/spaces/HAT/pages/4300603404/Catalog+query+inventory#:~:text=Data%20Structure%20and%20Solr%20query) you will see a JSON representation of the PHP array/object created by SearchStructure class.
+
+See below some examples of the object/array structure in PHP.
 
 ```// Sample $ss arrays as produced by _fillFromHash()
 
@@ -651,13 +654,14 @@ $ss3 = array(
 // $ss3[0][0] == 'subject'
 ```
 
-`sys/Solr.php` has the following responsibilities:
+- **`sys/Solr.php` has the following responsibilities:**
 
-* Implementing two search module
-  1. `edismax`: The edismax search method uses the function `dismaxSearchArguments` to retrieve the config data from [conf/dismaxsearchspecs.yaml](https://github.com/hathitrust/catalog/blob/main/conf/dismaxsearchspecs.yaml).
-  2. `standard`: The standard search method uses the function `searchArguments` to retrieve the fields from the config file [conf/searchspecs.yaml](https://github.com/hathitrust/catalog/blob/main/conf/searchspecs.yaml) 
-  - In the searchspecs config files are defined the searchable fields.
-  - The functions `dismaxSearchArguments` and `searchArguments` create the `$args` variable based on the passed `SearchStructure`, `$args` is an array of (key, value) duplex used to build the Solr query. The Solr fields created in these functions are `q, pf, qf, pf1, qt and mm`
+* Implementing the search module based on the Solr standard parser.
+
+  1. `standard`: The standard search method uses the function `searchArguments` to retrieve the fields from the config file [conf/searchspecs.yaml](https://github.com/hathitrust/catalog/blob/main/conf/searchspecs.yaml) 
+
+  - In the `searchspecs config` files are defined the searchable fields.
+  - The functions `dismaxSearchArguments` and `searchArguments` create the `$args` variable based on the passed `SearchStructure`, `$args` is an array of (key, value) duplex used to build the Solr query. The Solr fields created in these functions are `q` and `qf`
 * Updating `$args` variable adding all the parameters used to query Solr. See below the format of `args`.
 
 ```[ ['qt', null]
@@ -676,21 +680,51 @@ $ss3 = array(
 ,['rows', '100']
 ]
 ```
-- The function `standardSearchComponents()` implements the process to build the Solr string query. The function `build_and_or_onephrase()` generates variations of queries value like below. This function is also responsible to 1) remove illegal characters e.g. /, {, }, 2) tokenize the search string  
+- The function `standardSearchComponents()` is designed to build and structure that prepares the input query to build different kind of Solr queries. Meanwhile, `build_and_or_onephrase()` offers a helpful string processing pipeline that involves different stages, guiding towards the creation of a clear semantic structure used to generate the Solr query.
 
+1. Validate the input query (`validateInput` function). 
 
-```{
-    "onephrase": "\"political economy drama\"",
-    "and": "political AND economy AND drama",
-    "or": "political OR economy OR drama",
-    "asis": "political economy drama",
-    "compressed": "politicaleconomydrama",
-    "exactmatcher": "politicaleconomydrama",
-    "emstartswith": "politicaleconomydrama*"
-}
+-  Apply different heuristics to determine is the input is valid or invalid.
+   - Empty query, invalid garbage-only query
+   - Unbalanced parentheses, quotes
+   - Invalid boost syntax
+
+2. Clean up input queries
+
+- If the user input is invalid, there are some helpful functions available to remove characters that might cause Solr parser errors or field injection issues. This way, we can ensure everything runs smoothly and safely!
+
+3. Tokenize valid input queries
+
+```
+tokenizeInput('"table chair"~2 "wood table"~1'); --> ['"table chair"~2', '"wood table"~1']
 ```
 
-And the function `__buildQueryString()` will frames the Solr query string considering the weights defined for each searchable field based on the config files:
+4. Generate the semantic structure used to create the Solar query.
+
+```   
+     "onephrase":nature, and history,
+      "and":"nature, AND and AND history",
+      "or":"nature, OR and OR history",
+      "asis":"nature, and history",
+      "compressed":"nature,andhistory",
+      "exactmatcher":"natureandhistory",
+      "emstartswith":"natureandhistory*"}"
+     
+```
+
+The function `__buildQueryString()` helps create the Solr query string by taking into account the weights and the specific Solr query for each searchable field, as defined in the configuration files (`config/searchspecs.yaml`).
+
+For example, for title_ab and title_a the following weights and kind of query are defined on the config file.
+
+```
+title:
+  title_ab:
+  - [exactmatcher, 25000]
+  title_a:
+  - [exactmatcher, 15000]
+```
+
+See below how the input query, the weights and the kind of query are integrated to build the end Solr query.
 
 `“title_ab:(politicaloreconomydrama)^25000 OR title_a:(politicaloreconomydrama)^15000”`
 
@@ -719,6 +753,8 @@ Solr query:
 `q = (title_ab:(politicaleconomy)^25000 OR title_a:(politicaleconomy)^15000 OR titleProper:(politicaleconomy*)^8000 OR titleProper:("political economy")^1200 OR titleProper:("political economy")^120 OR title_topProper:("political economy")^600 OR title_topProper:("political economy")^60 OR title_restProper:("political economy")^400 OR title_restProper:("political economy")^40 OR series:("political economy")^500 OR series:("political economy")^50 OR series2:("political economy")^500 OR series2:("political economy")^50 OR title:("political economy")^30 OR title_top:("political economy")^20 OR title_rest:("political economy")^1)
         )
 `
+
+**Note**: In `Solr.php` there are some functions and config files that implemented the `edismax` search parser but it is not connected to the current workflow, so it is legacy code.
 
 #### Tokenize search string - `Solr.php/tokenizeInput()`
 
