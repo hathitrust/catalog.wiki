@@ -695,7 +695,12 @@ $ss3 = array(
 
 3. Tokenize valid input queries
 
+- Based on a regular expression splits the user search string into tokens. Quoted phrases are preserving as well as other non-space sequence. 
+Iterate tokens in order building `$newWords`. If the current token is exactly `OR`, `AND`, or `NOT` and there is at least one existing token in `$newWords`, the code appends `<OP>` `<nextToken>` to the last entry in `$newWords` and skips the next token (increments `$i`).
+Otherwise the token is added as a new element of `$newWords`.
+
 ```
+tokenizeInput('alpha OR beta'); --> ['alpha', 'OR', 'beta']
 tokenizeInput('"table chair"~2 "wood table"~1'); --> ['"table chair"~2', '"wood table"~1']
 ```
 
@@ -712,6 +717,8 @@ tokenizeInput('"table chair"~2 "wood table"~1'); --> ['"table chair"~2', '"wood 
      
 ```
 
+5- Check if there are especial characters in the semantic structure and escaped them. [Here](https://github.com/hathitrust/catalog/blob/main/docs/solr-escaping-definition.md) is a document explaining the Solr Escaping definition implemented on this application.  
+
 The function `__buildQueryString()` helps create the Solr query string by taking into account the weights and the specific Solr query for each searchable field, as defined in the configuration files (`config/searchspecs.yaml`).
 
 For example, for `title_ab` and `title_a` the following weights and kind of query are defined on the config file.
@@ -727,8 +734,6 @@ title:
 See below how the input query, the weights and the kind of query are integrated to build the end Solr query.
 
 `“title_ab:(politicaloreconomydrama)^25000 OR title_a:(politicaloreconomydrama)^15000”`
-
-On [this confluence page](https://hathitrust.atlassian.net/wiki/spaces/HAT/pages/4300603404/Catalog+query+inventory#:~:text=The%20Solr%20query%20is%20generated%20by%20the%20function%20rawSolrSearch%20in%20Solr.php.) you will see a JSON representation of the final query used on the function `rawSolrSearch` to access to the Solr server.
 
 Below, you'll find examples of how the Solr queries look based on the different options available in the user interface — such as `all of these words`, `any of these words`, and `For this exact phrase`.
 
@@ -757,37 +762,11 @@ Solr query:
         )
 `
 
+On [this confluence page](https://hathitrust.atlassian.net/wiki/spaces/HAT/pages/4300603404/Catalog+query+inventory#:~:text=The%20Solr%20query%20is%20generated%20by%20the%20function%20rawSolrSearch%20in%20Solr.php.) you will see a JSON representation of the final query used on the function `rawSolrSearch` to access to the Solr server.
+
+The function `rawSolrSearch` used the already created connection to the Solr server calling the function `send(args)`, that receives the `$args` parameter to query Solr and returns Solr response through `HTTP_Request2` library. The Solr URL is defined in `conf/solrURL.ini` and the `SolrConnection` class is implemented in `sys/SolrConnection.php`.
+
 **Note**: In `Solr.php` there are some functions and config files that implemented the `edismax` search parser but it is not connected to the current workflow, so it is legacy code.
-
-#### Tokenize search string - `Solr.php/tokenizeInput()`
-
-Based on a regular expression splits the user search string into tokens. Quoted phrases are preserving as well as other non-space sequence. 
-Iterate tokens in order building `$newWords`. If the current token is exactly `OR`, `AND`, or `NOT` and there is at least one existing token in `$newWords`, the code appends `<OP>` `<nextToken>` to the last entry in `$newWords` and skips the next token (increments `$i`).
-Otherwise the token is added as a new element of `$newWords`.
-Effect: `['alpha', 'OR', 'beta'] → ['alpha OR beta']`.
-
-* Establishing the connection to Solr server. Instantiate `SolrConnection()` that is implemented in `sys/SolrConnection.php`
-* Calling the function `send(args)`, that receives the `$args` parameter to query Solr and returns Solr response through `HTTP_Request2` library. The Solr URL is defined in `conf/solrURL.ini`. 
-
-#### Full-Text Filter
-```php
-// When ?ft=ft is set
-$solrQuery .= ' AND rights:(1 OR 2 OR 3 OR 4 OR 5 OR 6 OR 7 OR 8)';
-// Only items with downloadable full text
-```
-
-**Rights Codes:**
-```
-1 = Public domain
-2 = Public domain (Google)
-3 = Creative Commons
-4 = CC BY
-5 = CC BY-SA
-6 = CC BY-ND
-7 = CC BY-NC
-8 = CC BY-NC-SA
-(etc. - see HathiTrust rights attribute spec)
-```
 
 ### 3. Record Display Rules
 
@@ -811,10 +790,10 @@ if (/* user has access */) {
 
 Available formats (`services/Record/Export.php`):
 - **MARC** (original cataloging record)
-  1. function: displayMARC() retrieve `fullrecord` field from Solr 
+  1. function: `displayMARC()` retrieve `fullrecord` field from Solr 
   2. URL: https://catalog.hathitrust.org/Record/000596326.marc
 - **BibTeX** (citation management)
-- **EndNote** (citation management) -  endnoteRIS()
+- **EndNote** (citation management) -  `endnoteRIS()`
 - **RIS** (citation management)
 - **RefWorks** (citation management)
   1. Access via `HTTP_Request` to https://refworks.proquest.com/learn-more/
