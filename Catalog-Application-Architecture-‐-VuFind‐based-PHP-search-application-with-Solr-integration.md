@@ -579,7 +579,7 @@ It is implemented in _sys/HTStatus.php_. Its primary purpose is to decode and ex
        - the function `determine_emergency_access` check the `x` flag in the cookie to determine if the user has "Emergency Access".
        - The property `$htstatus->emergency_access` is used by RecordUtils to determine if restricted items should be viewable.
 
-3. ** Access Control **
+3. **Access Control**
  
    HathiTrust's access control model has the responsibility to determine which information will be display to the user. The `$htstatus` object, defined in `index.php` acts as a global singleton used by other services (like `services/Record/RecordUtils.php`). Access control is computed in PHP and passed to the template, so templates do not make decisions, they only display what PHP has already determined the user can see.
 
@@ -608,10 +608,10 @@ For example, `RecordUtils` uses it to check if an item is "held by the user's in
   - Method: `ht_link_data_from_json`
   - Mechanism: 
    
-   1. For every search result, `RecordUtils` calculates display flags.
-   2. It uses `$htstatus->emergency_access` combined with the record's holdings via `is_held_by_user_institution` (which checks `$htstatus->institution_code`).
-   3. It sets the `is_emergency_access` flag on the result object.
-   4. The Smarty templates (e.g., `view.tpl`, `list-list.tpl`) use this flag to render the appropriate label and effectively authorize the click-through.
+    1. For every search result, `RecordUtils` calculates display flags.
+    2. It uses `$htstatus->emergency_access` combined with the record's holdings via `is_held_by_user_institution` (which checks `$htstatus->institution_code`).
+    3. It sets the `is_emergency_access` flag on the result object.
+    4. The Smarty templates (e.g., `view.tpl`, `list-list.tpl`) use this flag to render the appropriate label and effectively authorize the click-through.
 
 #### Search components
 - Search is started on `index.php`
