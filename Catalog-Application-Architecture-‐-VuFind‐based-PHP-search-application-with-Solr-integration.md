@@ -558,81 +558,61 @@ Method: Home->launch()
 
 ## Business Rules & Logic
 
-### 1. Authorization and Session Context for the application
+### 1. Authorization, Session Context and Access Control for the application
 
-HathiTrust's access control model is:
+It is implemented in sys/HTStatus.php its primiry purpose is to decode and expose user authentication and authorization details stored in the `HTstatus` cookie.
 
-1. **User Authentication** - User authenticates via Shibboleth SSO (external)
-   - Sets `HTstatus` cookie with JSON data
-   - Catalog reads cookie (`sys/HTStatus.php`)
+1. **User Authentication** 
+   - The user authenticates is via Shibboleth SSO and it is external to the application.
    - No user management in catalog application
 
-2. Catalog index.php loads (line 114)
-   └─> Creates HTStatus object
-       └─> Parses cookie → object properties
+2. **Session Initialization** 
+
+   - In index.php the HTStatus cookie is used to instantiate the object HTStatus. object properties
        └─> Sets defaults for unauthenticated users
+   - HTStatus object storage user details, such as:
+       - institution_code: The user's home institution.
+       - display_name: The user's name.
+       - affiliation: The user's role (e.g., member, imposter, etc.).
+       - auth_type: The method of authentication (e.g., Shibboleth). 
+   - Calculate is the user has Emergency Temporary Access Service (ETAS):
+       - the function `determine_emergency_access` check the x flag in the cookie to determine if the user has "Emergency Access".
+       - The property `$htstatus->emergency_access` is used by RecordUtils to determine if restricted items should be viewable.
 
-3. Access control decisions use HTStatus object:
+3. ** Access Control **
+ 
+   HathiTrust's access control model has the responsibility to determine which information will be display to the user. The `$htstatus` object, defined in `index.php` acts as a global singleton used by other services (like `services/Record/RecordUtils.php`). Access control is computed in PHP and passed to the template, so templates do not make decisions, they only display what PHP has already determined the user can see.
 
-The user authorization is determined by combination of categories - A, B, C, D. Access control is computed in PHP and passed to the template, so templates do not make decisions, they only display what PHP has already determined the user can see.
+For example, `RecordUtils` uses it to check if an item is "held by the user's institution" or if specific roles (like `resourceSharing`) are active, which directly dictates whether full-text links are displayed to the user.
 
-   A. **Geographic filtering** (`sys/Solr.php`)
-      - Checks `$session->get('inUSA')`
-      - Applies rights filters to Solr queries
-     
-```php
-// Applied in: sys/Solr.php and search controllers
-if ($session->get('inUSA')) {
-  // USA users: broader access
-} else {
-  // International users: restricted
-  // Only public domain and open access materials
-}
-```
+HTStatus.php is central to the logic that modifies search behavior and result labeling based on the user's authentication and authorization state.
+Based on the user's authentication and authorization state staged at `$htstatus` the application dynamically expand "Full Text" results to include items that are temporarily accessible to the specific user (e.g., via Emergency Temporary Access Service - ETAS).
 
-**Affected By:**
-- GeoIP detection (Phase 5)
-- Manual override via `?intl=true`
+Scenario 1: Modifying the "Full Text" Facet Filter (Search Logic)
 
-   B. **Institutional filtering** (`sys/Solr.php`)
-      - Checks `$htstatus->institution_code`
-      - Adds institution-specific filters
+   When a user selects the "Full text" facet in the search interface, $htstatus is used to intercept and rewrite the Solr query to include restricted items that the user is authorized to see.
 
-   C. Emergency access (`sys/Solr.php`)
-      - Checks `$htstatus->emergency_access`
-      - Grants expanded access if true
+  - File: `sys/Solr.php`
+  - Method: `filterComponents` and `fulltext_filter_add_etas_or_resource_sharing`
+  - Mechanism:
+    
+    1. The code checks if the user is filtering by `ht_availability: "Full text"`.
+    2. It accesses the global `$htstatus` object.
+    3. If `$htstatus->emergency_access` or `resourceSharing` is active, it virtually "rewrites" the definition of "Full text" for that query.
+    4. It appends an OR clause to the Solr filter to include items held by the user's institution (`print_holdings:<institution_code>`).
 
-```php
-// Applied via HTStatus
-if ($htstatus->emergency_access) {
-  // Enhanced access during emergencies (e.g., COVID-19)
-}
+Scenario 2: Labeling Individual Results (Display Logic)
 
-if ($htstatus->institution_code != "Guest") {
-  // Institutional access
-  // Access to materials licensed to institution
-}
-```
+   `$htstatus` is used to determine the specific access level for each individual record returned, enabling the "Emergency Access" labels and full-text links.
 
-   D. Display logic (`services/Record/RecordUtils.php`)
-      - Determines what actions user can take
-      - Generates appropriate access messages
-      - Shows/hides download links
-
-
-**Access Levels:**
-1. **Guest/Unaffiliated:** Public domain only
-2. **Authenticated (Institution Member):** + in-copyright items from institution
-3. **Emergency Access:** + temporary expanded access
-4. **USA Location:** + works covered by Section 108 exceptions
-
-### 2. Search Business Rules
-
-#### Default Search Behavior
-- **Default field:** AllFields (title, author, subject, ISBN, ISSN, OCL, Publisher, Series title)
-- **Default operator:** AND (configurable)
-- **Default sort:** Relevance
-- **Pagination:** 20 results per page (configurable)
+  - File: `services/Record/RecordUtils.php`
+  - Method: `ht_link_data_from_json`
+  - Mechanism: 
+   
+   1. For every search result, `RecordUtils` calculates display flags.
+   2. It uses `$htstatus->emergency_access` combined with the record's holdings via `is_held_by_user_institution` (which checks `$htstatus->institution_code`).
+   3. It sets the `is_emergency_access` flag on the result object.
+   4. The Smarty templates (e.g., `view.tpl`, `list-list.tpl`) use this flag to render the appropriate label and effectively authorize the click-through.
 
 #### Search components
 - Search is started on `index.php`
