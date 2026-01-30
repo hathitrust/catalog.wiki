@@ -733,7 +733,9 @@ title:
 
 See below how the input query, the weights and the kind of query are integrated to build the end Solr query.
 
-`“title_ab:(politicaloreconomydrama)^25000 OR title_a:(politicaloreconomydrama)^15000”`
+```
+[["q","(title_ab:(dannysstory)^25000 OR title_a:(dannysstory)^15000 OR titleProper:(dannysstory*)^8000 OR titleProper:("Danny's story")^1200 OR titleProper:("Danny's story")^120 OR title_topProper:("Danny's story")^600 OR title_topProper:("Danny's story")^60 OR title_restProper:("Danny's story")^400 OR title_restProper:("Danny's story")^40 OR series:("Danny's story")^500 OR series:("Danny's story")^50 OR series2:("Danny's story")^500 OR series2:("Danny's story")^50 OR title:("Danny's story")^30 OR title_top:("Danny's story")^20 OR title_rest:("Danny's story")^1)"],["fq",["NOT ht_rightscode:\"tombstone\"","NOT deleted:\"true\""]],["start",0],["rows",0]]
+```
 
 Below, you'll find examples of how the Solr queries look based on the different options available in the user interface — such as `all of these words`, `any of these words`, and `For this exact phrase`.
 
@@ -1383,7 +1385,7 @@ url = https://...
 ### PEAR Error Handler
 
 ```php
-// index.php line 345
+// index.php line 327
 function handlePEARError($error, $method = null) {
     $interface = new UInterface();
     $interface->assign('error', $error);
@@ -1440,14 +1442,6 @@ $interface->assign('my_var', $value);
 3. **CSRF:** ❌ Not implemented
 4. **SQL Injection:** ✅ PDO prepared statements in DSession
 5. **Input Validation:** ⚠️ Minimal (only `>` removal)
-
-### Recommendations
-
-1. Implement proper input validation/sanitization
-2. Add CSRF tokens to forms
-3. Use parameterized queries throughout
-4. Implement Content Security Policy headers
-5. Regular security audits
 
 ---
 
