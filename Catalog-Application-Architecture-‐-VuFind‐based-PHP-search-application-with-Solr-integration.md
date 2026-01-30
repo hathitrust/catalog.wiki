@@ -770,6 +770,55 @@ The function `rawSolrSearch` used the already created connection to the Solr ser
 
 ### 3. Record Display Rules
 
+The logic to display records is split between a base controller (`Record.php`), a utility helper (`RecordUtils.php`), and specific view controllers (e.g., `Holdings.php`, `Details.php`).
+
+**1. General Processing (`Record.php`)**
+
+- Every record view inherits from `Record.php`. The constructor performs the following data preparation for every request:
+
+    - **Record Retrieval**: Fetches the record from Solr using the ID or a "Merged Item Set" (if mergesearch is requested).
+         function `getRecord` that call the function `simplesearch` using the same logic explained in the session Search Components.
+    - **Redirects**: If the record has only 1 item and the request comes from OCLC, it automatically redirects the user to the handle URL.
+    - **Basic Metadata**:
+         - **Format/Language**: Extracted directly from Solr fields (format, language).
+         - **Subjects**: Iterates through MARC fields 600, 610, 630, 650, 651, 655.
+             - LC Subjects: If Indicator 2 is '0'.
+             - Other Subjects: All other values.
+         - **Editions**: (Currently returns null - legacy support for WorldCat APIs was removed).
+
+    The field `fullrecord` is extracted from Solr and the function `getMarcRecord` implemented in `RecordUtils` uses it to split the MARC 520 fields.
+
+**2. Detailed Display Rules (`RecordUtils.php`)**
+This class contains the specific parsing logic used by the controllers:
+
+- **Titles**:
+    - Full Title: Concatenates all subfields from a to z in the 245 field.
+    - Long Title (Used for display): Extracts only subfields a, b, d, e, f, g, k, n, p from the 245 field. It actively cleans trailing punctuation and whitespace.
+- **Link Numbers (Identifiers)**:
+    - HathiTrust/Google IDs: Extracts 974 $u. Maps the namespace (e.g., mdp) to a "Google Prefix" (e.g., UOM) defined in a hardcoded array ($ns_google_prefix). Special handling exists for University of California IDs (UCAL).
+    - OCLC: Extracts 035 $a using a regex to match patterns like (oclc), ocm, ocn.
+    - ISBN: Extracts 020 $a, truncating the string at the first space.
+- **HathiTrust Availability (Rights)**:
+    - Determines if an item is "Full View" based on rights codes (e.g., pd, world, cc).
+    - Includes logic for US-specific rights (pdus, icus), checking the user's country session variable.
+    - Identifies "Tombstone" records (rights code nobody).
+
+**3. View-Specific Logic**
+
+The `services/Record/` folder contains specific files for different tabs/views. Most delegate the actual rendering to Smarty templates or XSLT:
+
+
+| View Script | Header 2 | Header 3 |
+|---|---|---|
+| Row 1, Col 1 | Row 1, Col 2 | Row 1, Col 3 |
+| Row 2, Col 1 | Row 2, Col 2 | Row 2, Col 3 |
+| Row 1, Col 1 | Row 1, Col 2 | Row 1, Col 3 |
+| Row 1, Col 1 | Row 1, Col 2 | Row 1, Col 3 |
+| Row 1, Col 1 | Row 1, Col 2 | Row 1, Col 3 |
+| Row 1, Col 1 | Row 1, Col 2 | Row 1, Col 3 |
+| Row 1, Col 1 | Row 1, Col 2 | Row 1, Col 3 |
+
+
 ```php
 // In services/Record/Home.php
 if (/* user has access */) {
