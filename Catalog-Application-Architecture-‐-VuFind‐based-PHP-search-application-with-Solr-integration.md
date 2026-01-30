@@ -808,32 +808,14 @@ This class contains the specific parsing logic used by the controllers:
 The `services/Record/` folder contains specific files for different tabs/views. Most delegate the actual rendering to Smarty templates or XSLT:
 
 
-| View Script | Header 2 | Header 3 |
+| View Script | Responsibility | Display Method |
 |---|---|---|
-| Row 1, Col 1 | Row 1, Col 2 | Row 1, Col 3 |
-| Row 2, Col 1 | Row 2, Col 2 | Row 2, Col 3 |
-| Row 1, Col 1 | Row 1, Col 2 | Row 1, Col 3 |
-| Row 1, Col 1 | Row 1, Col 2 | Row 1, Col 3 |
-| Row 1, Col 1 | Row 1, Col 2 | Row 1, Col 3 |
-| Row 1, Col 1 | Row 1, Col 2 | Row 1, Col 3 |
-| Row 1, Col 1 | Row 1, Col 2 | Row 1, Col 3 |
-
-
-```php
-// In services/Record/Home.php
-if (/* user has access */) {
-  // Show full record + link to full text
-} else {
-  // Show bibliographic metadata only
-  // Display access message
-}
-```
-
-**Factors Determining Access:**
-1. Rights attribute of item
-2. User's geographic location
-3. User's institutional affiliation
-4. Emergency access status
+| Home.php| The default entry point.| Forwards directly to Holdings.php. |
+| Holding.php | displayed as the "Holdings" tab. | Sets the page title (cleaning trailing punctuation) and renders view-holdings.tpl. Disables caching. |
+| Details.php | The "MARC View" or "Technical Details". | XSLT Transformation: Loads the full MARCXML and transforms it using services/Record/xsl/record-marc.xsl. |
+| Description.php | Descriptive metadata tab. | Renders view-description.tpl. |
+| Subjects.php | Subject headings tab. | Renders view-subjects.tpl. |
+| Export.php | Export functionality (EndNote, RefWorks). | Outputs raw text/XML headers and content directly (does not use a template). |
 
 ### 4. Export Rules
 
