@@ -605,6 +605,8 @@ For example, `RecordUtils` uses it to check if an item is "held by the user's in
 
 ### 2. Search components
 
+Find [here](https://hathitrust.atlassian.net/wiki/spaces/HAT/pages/2641395716/FTS+Catalog+search+operators) user-focused instructions for searching in Full Text Search and Catalog Search.
+
 The Search module begins on `index.php`, with all the implementation details found in sys/Solr.php within the `simplesearch` function. On [this Miro board](https://miro.com/app/board/uXjVGYtwt4U=/?moveToWidget=3458764653213959185&cot=14), you'll find a helpful overview of how user input flows through the system, transforming into a Solr query.
 
 In `services/Search/SearchStructure.php` is created a `SearchStructure` object to maps the UI fields to the Solr fields. The structure is stored on the variable `$ss`. These class is responsible to extract from the URL the parameters used to create the Solr query.
