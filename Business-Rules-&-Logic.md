@@ -132,18 +132,18 @@ The process to build the Solr query is explained in detail [here](https://github
 
 However, the end-to-end pipeline consists of the following steps, which are applied sequentially.
 
-1. Validate the input query (`validateInput` function). 
+**1. Validate the input query (`validateInput` function). **
 
 -  Apply different heuristics to determine whether the input is valid or invalid.
    - Empty query, invalid garbage-only query
    - Unbalanced parentheses, quotes
    - Invalid boost syntax
 
-2. Clean up invalid queries
+**2. Clean up invalid queries**
 
 - If the user input is invalid, there are some helpful functions available to remove characters that might cause Solr parser errors or field injection issues. This way, we can ensure everything runs smoothly and safely!
 
-3. Tokenize valid input queries
+**3. Tokenize valid input queries**
 
 - Based on a regular expression, splits the user search string into tokens. Quoted phrases are preserved as well as other non-space sequences. 
 Iterate tokens in order to build `$newWords`. The tokenizer removes lowercase boolean words (`and`, `or`, `not`) if they appear outside quotes, uppercase boolean operators (`AND`, `OR`, `NOT`) are preserved as standalone tokens 
@@ -153,7 +153,7 @@ tokenizeInput('alpha OR beta'); --> ['alpha', 'OR', 'beta']
 tokenizeInput('"table chair"~2 "wood table"~1'); --> ['"table chair"~2', '"wood table"~1']
 ```
 
-4. Classify tokens into types: operator, phrase with slop, phrase, wildcard term, fuzzy term, or regular term
+**4. Classify tokens into types: operator, phrase with slop, phrase, wildcard term, fuzzy term, or regular term**
 
 - This is a crucial step for understanding the user's intent and building the appropriate Solr query.
 - The classification is based on the token's syntax:
@@ -174,7 +174,7 @@ For example, see how the following tokens are classified.
 
 This stage is also relevant to determine which Solr escape escape characters function will be apply. 
 
-5. Generate the semantic structure used to create the Solr query.
+**5. Generate the semantic structure used to create the Solr query.**
 
 If the user provide the query `title:nature, and history`, the generated semantic structure looks like follow. 
 
@@ -197,11 +197,11 @@ If the user provide the query `title:nature, and history`, the generated semanti
      
 ```
 
-5- Escaped especial characters. 
+**6- Escaped especial characters** 
 
 Find [Here](https://github.com/hathitrust/catalog/pull/127/changes#diff-ee4708e946c1209c8f8b944d8a87da6b5cadf30037c1e87923a7eb1fbb605a0f) the escaping functions implemented as part of this pipeline and where they are used.  
 
-6- Creating the solr query clauses based on the semantic structure
+**7- Creating the solr query clauses based on the semantic structure**
 
 The function `__buildQueryString()` helps create the Solr query string by taking into account the weights and the specific Solr query for each searchable field, as defined in the configuration files (`config/searchspecs.yaml`).
 
