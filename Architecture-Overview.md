@@ -23,7 +23,7 @@
 - **Pattern:** Front Controller + Module/Action MVC
 - **Primary Purpose:** Digital library catalog search interface for HathiTrust
 - **Search Engine:** Apache Solr
-- **Template Engine:** Smarty 3
+- **Template Engine:** Smarty 4
 - **Session Management:** Custom database-backed sessions (DSession)
 
 ## Technology Stack
