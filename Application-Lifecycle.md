@@ -85,7 +85,7 @@ $session = VFSession::instance();
 
 **What Happens:**
 1. `VFSession::instance()` (sys/VFSession.php:28)
-2. Loads auth specs from `config/authspecs.yaml` via `AuthSpecs::singleton()`
+2. Loads database credentials from `config/authspecs.yaml` via `AuthSpecs::singleton()`
 3. Calls parent `DSession::singleton()` with cookie/DB config
 4. `DSession` (sys/DSession.php):
    - Checks for existing session cookie
@@ -123,6 +123,8 @@ $interface->assign('regular_url', ...);
 - Registers custom template functions: `translate`, `char`
 - Assigns global variables (site config, paths, session)
 - Loads Firebird manifest (if available)
+
+**Firebird** is currently the only active theme, but in the past, we have used the multi-theme functionality to switch between themes. You can explore the repository with the front-end components at [GitHub - hathitrust/firebird-common](https://github.com/hathitrust/firebird-common/).
 
 ---
 
