@@ -3,8 +3,7 @@
 1. [Architecture Overview](#architecture-overview)
 2. [Application Lifecycle](Application-Lifecycle)
 3. [Request Flow](Request-Flow)
-
-4. [Business Rules & Logic](#business-rules--logic)
+4. [Business Rules & Logic](Business-Rules-&-Logic)
 5. [Core Components](#core-components)
 6. [Data Flow & Integrations](#data-flow--integrations)
 7. [Session & Authentication](#session--authentication)
