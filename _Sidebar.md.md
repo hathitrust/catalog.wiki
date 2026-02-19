@@ -2,7 +2,7 @@
 
 1. [Architecture Overview](#architecture-overview)
 2. [Application Lifecycle](Application-Lifecycle)
-3. [Request Flow](Request Flow)
+3. [Request Flow](Request-Flow)
 
 4. [Business Rules & Logic](#business-rules--logic)
 5. [Core Components](#core-components)
