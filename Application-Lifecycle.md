@@ -39,7 +39,8 @@ require_once 'sys/GeoIP.php'; // Geo-location
 PEAR::setErrorHandling(PEAR_ERROR_CALLBACK, 'handlePEARError');
 ```
 
-**Purpose:** Register a global PEAR error mode so any `[PEAR::raiseError(...)]` is routed to handlePEARError() instead of the default PEAR behavior, and then the error template is displayed. 
+**Purpose:** Register a global PEAR error mode so any `PEAR::raiseError(...)` 
+is routed to `handlePEARError()` instead of the default PEAR behavior, and then the error template is displayed. 
 
 Although we migrated away from PEAR, PEAR-style error objects are still part of the runtime. To remove this, we must replace remaining `PEAR::raiseError/isError` paths with exceptions (or another error strategy) and update callers accordingly. `PEAR::raiseError/isError` is still used in `service/search/Home.php` and `sys/Solr.php`.
 
