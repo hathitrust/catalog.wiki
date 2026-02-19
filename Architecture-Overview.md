@@ -4,19 +4,15 @@
 
 1. [Architecture Overview](#architecture-overview)
 2. [Technology Stack](#technology-stack)
-3. [Template Rendering] (#template-rendering)
-4. [Template Flow] (#template-flow)
-5. [Configuration Files] (#configuration-files)
-6. [Key Business Logic Summary] (#key-business-logic-summary)
-
-
-## Error Handling
-## Development Notes
-## Security Considerations
-## Performance Considerations
-### Bottlenecks
-## Deployment Architecture
-## Glossary
+3. [Configuration Files] (#configuration-files)
+4. [Key Business Logic Summary] (#key-business-logic-summary)
+5. [Error Handling](#error-handling)
+6. [Development Notes](development-notes)
+7. [Security Considerations](#security-considerations)
+8. [Performance Considerations](#performance-considerations)
+9. [Bottlenecks](#bottlenecks)
+10. [Deployment Architecture](#deployment-architecture)
+11. [Glossary](#glossary)
 
 ---
 
