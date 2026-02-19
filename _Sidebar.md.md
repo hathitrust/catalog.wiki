@@ -7,4 +7,4 @@
 5. [Core Components](Core-Components)
 7. [Session & Authentication](Session-&-Authentication)
 8. [Module & Action Routing](Module-&-Action-Routing)
-9. [Template] (Template)
+9. [Template](Template)
