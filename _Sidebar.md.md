@@ -6,4 +6,4 @@
 4. [Business Rules & Logic](Business-Rules-&-Logic)
 5. [Core Components](Core-Components)
 7. [Session & Authentication](Session-&-Authentication)
-8. [Module & Action Routing](#module--action-routing)
+8. [Module & Action Routing](Module-&-Action-Routing)
