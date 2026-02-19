@@ -6,10 +6,13 @@
 
 ---
 
+
+
 ## Table of Contents
 
 1. [Architecture Overview](#architecture-overview)
 2. [Application Lifecycle](#application-lifecycle)
+[Application Lifecycle new page](Application-Lifecycle)
 3. [Request Flow](#request-flow)
 4. [Business Rules & Logic](#business-rules--logic)
 5. [Core Components](#core-components)
