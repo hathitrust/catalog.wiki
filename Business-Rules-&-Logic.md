@@ -59,18 +59,19 @@ For example, `RecordUtils` uses it to check if an item is "held by the user's in
 
 Find [here](https://hathitrust.atlassian.net/wiki/spaces/HAT/pages/2641395716/FTS+Catalog+search+operators) user-focused instructions for searching in Full Text Search and Catalog Search.
 
-The Search module begins on `index.php`, with all the implementation details found in sys/Solr.php within the `simplesearch` function. On [this Miro board](https://miro.com/app/board/uXjVGYtwt4U=/?moveToWidget=3458764653213959185&cot=14), you'll find a helpful overview of how user input flows through the system, transforming into a Solr query.
+The Search module begins on `index.php`, with all implementation details in `sys/Solr.php`, in the `simplesearch()` function. On [this Miro board](https://miro.com/app/board/uXjVGYtwt4U=/?moveToWidget=3458764653213959185&cot=14), you'll find a helpful overview of how user input flows through the system and is transformed into a Solr query.
 
-In `services/Search/SearchStructure.php` is created a `SearchStructure` object to maps the UI fields to the Solr fields. The structure is stored on the variable `$ss`. These class is responsible to extract from the URL the parameters used to create the Solr query.
+In `services/Search/SearchStructure.php`, a `SearchStructure` object is created to map the UI fields to the Solr fields. The structure is stored in the variable `$ss`. These classes are responsible for extracting from the URL the parameters used to create the Solr query.
 
 ```e.g. https://catalog.hathitrust.org/Search/Home?adv=1&setft=true&ft=ft&**lookfor**%5B%5D=table&**type**%5B%5D=all
-extract `lookfor`=table and `type`=all. The value in `lookfor` is use to create the `q` parameter of Solr query.
+extract `lookfor`=table and `type`=all. The value in `lookfor` is used to create the `q` parameter of the Solr query.
 ```
-* `type` could be `title, author, subject, ISBN, ISSN, OCL, Publisher, Series title`. `all` is all the fields.
+* `type` could be `title, author, subject, ISBN, ISSN, OCL, Publisher, Series title`. 
+* `all` is all the fields.
 
 The output of `services/Search/SearchStructure.php` is the variable `$ss` that is used in `sys/Solr.php` to create the Solr query. 
 
-On [this confluence page](https://hathitrust.atlassian.net/wiki/spaces/HAT/pages/4300603404/Catalog+query+inventory#:~:text=Data%20Structure%20and%20Solr%20query) you will see a JSON representation of the PHP array/object created by SearchStructure class.
+On [this confluence page](https://hathitrust.atlassian.net/wiki/spaces/HAT/pages/4300603404/Catalog+query+inventory#:~:text=Data%20Structure%20and%20Solr%20query), you will see a JSON representation of the PHP array/object created by the SearchStructure class.
 
 See below some examples of the object/array structure in PHP.
 
@@ -82,7 +83,7 @@ $ss1 = array(
 );
 // $ss1[0][0] == 'all'
 
-// 2) Multi-term search: earlier elements include a boolean, final element has no boolean
+// 2) Multi-term search: earlier elements include a boolean, the final element has no boolean
 $ss2 = array(
     array('title', 'Quantum Theory', 'and'),
     array('author', 'Planck', 'or'),
@@ -98,15 +99,16 @@ $ss3 = array(
 // $ss3[0][0] == 'subject'
 ```
 
-- **`sys/Solr.php` has the following responsibilities:**
+- ** `sys/Solr.php` has the following responsibilities:**
 
 * Implementing the search module based on the Solr standard parser.
 
   1. `standard`: The standard search method uses the function `searchArguments` to retrieve the fields from the config file [conf/searchspecs.yaml](https://github.com/hathitrust/catalog/blob/main/conf/searchspecs.yaml) 
 
-  - In the `searchspecs config` files are defined the searchable fields.
+  - In the `searchspecs config` file, the searchable fields are defined.
   - The functions `dismaxSearchArguments` and `searchArguments` create the `$args` variable based on the passed `SearchStructure`, `$args` is an array of (key, value) duplex used to build the Solr query. The Solr fields created in these functions are `q` and `qf`
-* Updating `$args` variable adding all the parameters used to query Solr. See below the format of `args`.
+
+* Updating the `$args` variable, adding all the parameters used to query Solr. See below the format of `args`.
 
 ```[ ['qt', null]
 ,['fl', '*,score']
@@ -124,11 +126,15 @@ $ss3 = array(
 ,['rows', '100']
 ]
 ```
-- The function `standardSearchComponents()` is designed to build and structure that prepares the input query to build different kind of Solr queries. Meanwhile, `build_and_or_onephrase()` offers a helpful string processing pipeline that involves different stages, guiding towards the creation of a clear semantic structure used to generate the Solr query.
+- The standard query assembly is carried out through the function `standardSearchComponents()`. It consists of two main parts: first, a string-processing pipeline that creates a semantic structure from the user's input, handled by `build_and_or_onephrase()`; and second, the final step of composing the field query, handled by `__buildQueryString()`.
+
+The process to build the Solr query is explained in detail [here](https://github.com/hathitrust/catalog/pull/127/changes#diff-ee4708e946c1209c8f8b944d8a87da6b5cadf30037c1e87923a7eb1fbb605a0f).
+
+However, the end-to-end pipeline consists of the following steps, which are applied sequentially.
 
 1. Validate the input query (`validateInput` function). 
 
--  Apply different heuristics to determine is the input is valid or invalid.
+-  Apply different heuristics to determine whether the input is valid or invalid.
    - Empty query, invalid garbage-only query
    - Unbalanced parentheses, quotes
    - Invalid boost syntax
@@ -139,41 +145,98 @@ $ss3 = array(
 
 3. Tokenize valid input queries
 
-- Based on a regular expression splits the user search string into tokens. Quoted phrases are preserving as well as other non-space sequence. 
-Iterate tokens in order building `$newWords`. If the current token is exactly `OR`, `AND`, or `NOT` and there is at least one existing token in `$newWords`, the code appends `<OP>` `<nextToken>` to the last entry in `$newWords` and skips the next token (increments `$i`).
-Otherwise the token is added as a new element of `$newWords`.
+- Based on a regular expression, splits the user search string into tokens. Quoted phrases are preserved as well as other non-space sequences. 
+Iterate tokens in order to build `$newWords`. The tokenizer removes lowercase boolean words (`and`, `or`, `not`) if they appear outside quotes, uppercase boolean operators (`AND`, `OR`, `NOT`) are preserved as standalone tokens 
 
 ```
 tokenizeInput('alpha OR beta'); --> ['alpha', 'OR', 'beta']
 tokenizeInput('"table chair"~2 "wood table"~1'); --> ['"table chair"~2', '"wood table"~1']
 ```
 
-4. Generate the semantic structure used to create the Solr query.
+4. Classify tokens into types: operator, phrase with slop, phrase, wildcard term, fuzzy term, or regular term
+
+- This is a crucial step for understanding the user's intent and building the appropriate Solr query.
+- The classification is based on the token's syntax:
+   - If it matches a boolean operator (AND, OR, NOT), classify as 'operator'.
+   - If it is a quoted phrase with a slop (e.g. "foo bar"~5), classify as 'phrase_slop'.
+   - If it is a quoted phrase without slop (e.g., "foo bar"), classify it as 'phrase'.
+   - If it contains wildcard characters (* or ?) and is not a phrase, classify it as 'term_wildcard'.
+   - If it contains a fuzzy operator (~ followed by a number) and is not a phrase, classify it as 'term_fuzzy'.
+   - Otherwise, classify as a regular term ('term')
+
+For example, see how the following tokens are classified. 
+ 
+   - `'foo' => ['type' => 'term', 'value' => 'foo']`
+   - `'AND' => ['type' => 'operator', 'value' => 'AND']`
+   - `'"table chair"~2 ==> ['type' => 'phrase_slop', 'value' => ['text' => 'table chair', 'slop' => 2]]`
+   - `'qux*' => ['type' => 'term_wildcard', 'value' => 'qux*']`
+   - `'title:table~3' => ['type' => 'term_fuzzy', 'value' => 'title:table~3']`
+
+This stage is also relevant to determine which Solr escape escape characters function will be apply. 
+
+5. Generate the semantic structure used to create the Solr query.
+
+If the user provide the query `title:nature, and history`, the generated semantic structure looks like follow. 
 
 ```   
-     "onephrase":nature, and history,
-      "and":"nature, AND and AND history",
-      "or":"nature, OR and OR history",
-      "asis":"nature, and history",
-      "compressed":"nature,andhistory",
-      "exactmatcher":"natureandhistory",
-      "emstartswith":"natureandhistory*"}"
+      // Phrase search
+      "onephrase":nature, history, // Remove `and` lowercase boolean 
+      // AND search
+      "and":"nature, AND history",
+      // OR search
+      "or":"nature, OR history",
+      // The below are the raw flattened versions for debugging and building other query types.
+      // As-is search
+      "asis":"nature, history",
+      // Compressed search
+      "compressed":"nature,history",
+      // Exactmatcher search
+      "exactmatcher":"naturehistory",
+      // Start with search
+      "emstartswith":"naturehistory*"}"
      
 ```
 
-5- Check if there are especial characters in the semantic structure and escaped them. [Here](https://github.com/hathitrust/catalog/blob/main/docs/solr-escaping-definition.md) is a document explaining the Solr Escaping definition implemented on this application.  
+5- Escaped especial characters. 
+
+Find [Here](https://github.com/hathitrust/catalog/pull/127/changes#diff-ee4708e946c1209c8f8b944d8a87da6b5cadf30037c1e87923a7eb1fbb605a0f) the escaping functions implemented as part of this pipeline and where they are used.  
+
+6- Creating the solr query clauses based on the semantic structure
 
 The function `__buildQueryString()` helps create the Solr query string by taking into account the weights and the specific Solr query for each searchable field, as defined in the configuration files (`config/searchspecs.yaml`).
 
-For example, for `title_ab` and `title_a` the following weights and kind of query are defined on the config file.
+- `config/searchspecs` shape: `searchType -> solrField -> [semanticKey, boost]`
+- `semanticKey` is one of values built by `build_and_or_onephrase()` (for example `onephrase`, `and`, `or`, `asis`, `exactmatcher`, `emstartswith`) or a special pre-existing key (for example `lcnormalized`, `stdnum`).
+- `boost`:
+  - numeric = Solr boost exponent (`^N`)
+  - `~` = no explicit boost
+
+For example, for the `searchType title`, the definition is: 
 
 ```
-title:
-  title_ab:
-  - [exactmatcher, 25000]
-  title_a:
-  - [exactmatcher, 15000]
+   `title`
+      - `title_ab`: `exactmatcher^25000`
+      - `title_a`: `exactmatcher^15000`
+      - `titleProper`: `emstartswith^8000`, `onephrase^1200`, `and^120`
+      - `title_topProper`: `onephrase^600`, `and^60`
+      - `title_restProper`: `onephrase^400`, `and^40`
+      - `series`: `onephrase^500`, `and^50`
+      - `series2`: `onephrase^500`, `and^50`
+      - `title`: `and^30`
+      - `title_top`: `and^20`
+      - `title_rest`: `and^1`
 ```
+All these are fields stored in Solr index and are different normalization or decomposition that usually are extracted directly from [MARC 245](https://www.loc.gov/marc/bibliographic/bd245.html) fields. Find on this [Excel](https://docs.google.com/spreadsheets/d/15KbUgi6cj3gdhNlIyuReD9Ng0R9aewWti9PVixCn4QU/edit?gid=1756703267#gid=1756703267) file the list of the field of a record in our Catalog index. 
+
+For example, 
+`
+245 | 10$a Cancer research :
+        $b official organ of the American Association for Cancer Research, Inc.
+`
+`title_a` = Cancer research :
+`title_ab` = Cancer research : official organ of the American Association for Cancer Research, Inc.
+
+`title_a` does not include subtitle and the `title_ab` consist of the Main title + subtitle.
 
 See below how the input query, the weights and the kind of query are integrated to build the end Solr query.
 
@@ -186,14 +249,14 @@ Below, you'll find examples of how the Solr queries look based on the different 
 **For all of the words, title = “Political economy”** 
 
 UI option=all of these words
-URL: https://catalog.hathitrust.org/Search/Home?adv=1&setft=true&ft=ft&lookfor%5B%5D=**economic+political**&type%5B%5D=title
+URL: https://catalog.hathitrust.org/Search/Home?adv=1&setft=true&ft=ft&lookfor%5B%5D=economic+political&type%5B%5D=title
 Solr query:
 `q = (title_ab:(politicaleconomy)^25000 OR title_a:(politicaleconomy)^15000 OR titleProper:(politicaleconomy*)^8000 OR titleProper:("political economy")^1200 OR titleProper:(political AND economy)^120 OR title_topProper:("political economy")^600 OR title_topProper:(political AND economy)^60 OR title_restProper:("political economy")^400 OR title_restProper:(political AND economy)^40 OR series:("political economy")^500 OR series:(political AND economy)^50 OR series2:("political economy")^500 OR series2:(political AND economy)^50 OR title:(political AND economy)^30 OR title_top:(political AND economy)^20 OR title_rest:(political AND economy)^1)`
 
 **For any of the words, title = “Political economy”**
 
 UI option=any of these words
-URL: https://catalog.hathitrust.org/Search/Home?adv=1&setft=true&ft=ft&lookfor%5B%5D=**economic+OR+political**&type%5B%5D=title
+URL: https://catalog.hathitrust.org/Search/Home?adv=1&setft=true&ft=ft&lookfor%5B%5D=economic+OR+political&type%5B%5D=title
 Solr query: 
 `q = (title_ab:(politicaloreconomy)^25000 OR title_a:(politicaloreconomy)^15000 OR titleProper:(politicaloreconomy*)^8000 OR titleProper:("political OR economy")^1200 OR titleProper:(political OR economy)^120 OR title_topProper:("political OR economy")^600 OR title_topProper:(political OR economy)^60 OR title_restProper:("political OR economy")^400 OR title_restProper:(political OR economy)^40 OR series:("political OR economy")^500 OR series:(political OR economy)^50 OR series2:("political OR economy")^500 OR series2:(political OR economy)^50 OR title:(political OR economy)^30 OR title_top:(political OR economy)^20 OR title_rest:(political OR economy)^1)
         ))
@@ -202,7 +265,7 @@ Solr query:
 **For this exact phrase, title = “Political economy”**
 
 UI option: this exact phrase
-URL: https://catalog.hathitrust.org/Search/Home?adv=1&setft=true&ft=ft&lookfor%5B%5D=**%22economic+political%22**&type%5B%5D=title
+URL: https://catalog.hathitrust.org/Search/Home?adv=1&setft=true&ft=ft&lookfor%5B%5D=%22economic+political%22&type%5B%5D=title
 Solr query:
 `q = (title_ab:(politicaleconomy)^25000 OR title_a:(politicaleconomy)^15000 OR titleProper:(politicaleconomy*)^8000 OR titleProper:("political economy")^1200 OR titleProper:("political economy")^120 OR title_topProper:("political economy")^600 OR title_topProper:("political economy")^60 OR title_restProper:("political economy")^400 OR title_restProper:("political economy")^40 OR series:("political economy")^500 OR series:("political economy")^50 OR series2:("political economy")^500 OR series2:("political economy")^50 OR title:("political economy")^30 OR title_top:("political economy")^20 OR title_rest:("political economy")^1)
         )
