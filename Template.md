@@ -22,6 +22,7 @@ interface/
 ```
 
 ## Rendering flow example
+
 1. The controller assigns the data the template needs, e.g., when rendering `Record/cite.tpl`:
    
    ```
@@ -32,10 +33,12 @@ interface/
    ```
     $interface->setTemplate('view.tpl');
    ```
+
 3. The controller renders the shared master layout:
    ```
    $interface->display('layout.tpl');
    ```
+
 4. `layout.tpl` includes the chosen page template:
    ```
    {include file=$pageTemplate}
@@ -48,6 +51,8 @@ interface/
    {$session}
    ```
    Assign new variables in the controller via `assign()` before calling `setTemplate()`/`display()`.
+
+The controller’s `launch()` method (e.g., `services/Record/Cite.php::launch`) is the place where this flow happens. `launch()` is invoked after the framework has assembled the request context; it assigns every piece of data the resulting page needs, calls `setTemplate()`/`setPageTitle()`/`setTemplate()` if necessary, and finally either `display()`s `layout.tpl` (for a full HTML response) or `fetch()`es a single template in cases such as the lightbox citation preview. Think of `launch()` as the orchestrator: it populates the Smarty context, points Smarty at the correct page template, and renders the master layout that includes `$pageTemplate`, so templates never reach into Smarty internals for data or template selection.
 
 ## UInterface bootstrap flow (see `sys/Interface.php`)
 
