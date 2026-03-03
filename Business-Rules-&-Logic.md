@@ -321,10 +321,11 @@ The `services/Record/` folder contains specific files for different tabs/views. 
 |---|---|---|
 | `Home.php`| The default entry point.| Forwards directly to Holdings.php. |
 | `Holding.php` | displayed as the "Holdings" tab. | Sets the page title (cleaning trailing punctuation) and renders `view-holdings.tpl`. Disables caching. |
-| `Details.php` | The "MARC View" or "Technical Details". | XSLT Transformation: Loads the full MARCXML and transforms it using `services/Record/xsl/record-marc.xsl`. |
-| `Description.php` | Descriptive metadata tab. | Renders `view-description.tpl`. |
-| `Subjects.php` | Subject headings tab. | Renders `view-subjects.tpl`. |
+| `Subjects.php` | Record page. | Renders `view-subjects.tpl`. |
 | `Export.php` | Export functionality (EndNote, RefWorks). | Outputs raw text/XML headers and content directly (does not use a template). |
+| `Details.php` | The "MARC View" or "Technical Details". | XSLT Transformation: Loads the full MARCXML and transforms it using `services/Record/xsl/record-marc.xsl`. |
+
+**Note**: The table below has entries for `Description.php`, `Subjects.php`, and `Details.php`. While those do “work” if you manipulate the URL (e.g., http://localhost:8080/Record/000332915/Subjects) they don’t display anything different from the default Record page except a different page title. It would be worth noting that these are apparently leftovers from a VuFind tabbed interface and should probably be removed in future.
 
 **4. Special Logic**
 
