@@ -99,7 +99,7 @@ $ss3 = array(
 // $ss3[0][0] == 'subject'
 ```
 
-- ** `sys/Solr.php` has the following responsibilities:**
+- **`sys/Solr.php` has the following responsibilities:**
 
 * Implementing the search module based on the Solr standard parser.
 
