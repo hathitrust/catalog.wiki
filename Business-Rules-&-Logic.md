@@ -358,11 +358,11 @@ Available citation formats (`services/Record/Export.php`):
 
 - **Routing**: `index.php`, the application's main controller, instantiates the requested service class whenever `module=Search` and `action=SearchExport` are set, then calls its `launch()` method; every export request—whether from the `UI link` or rewritten `/Record/*.method` URL—arrives through that same front controller hook.
 - **URL Pattern**: 
-* `.../Record/<id>/Export?style=<format>`
-* `.../Search/SearchExport?handpicked=<id>&method=<format>`
-* e.g.
-   http://localhost:8080/Search/SearchExport?handpicked=000332915&method=json
-   http://localhost:8080/Record/000332915.xml
+   * `.../Record/<id>/Export?style=<format>`
+   * `.../Search/SearchExport?handpicked=<id>&method=<format>`
+   * e.g.
+        - http://localhost:8080/Search/SearchExport?handpicked=000332915&method=json
+        - http://localhost:8080/Record/000332915.xml
 
 - **Rewrite Rule**: The `.htaccess` file rewrites this path to: `index.php?module=Record&action=Export&id=<id>`, so `index.php` instantiates the Export class (mapping the action "Export" to the class name) and calls its `launch()` method.
 - **Inheritance & Setup**: It extends the Record class (`services/Record/Record.php`). When instantiated, it inherits the 
