@@ -329,7 +329,20 @@ The `services/Record/` folder contains specific files for different tabs/views. 
 
 ### 4. Export Rules
 
-The `services/Record/Export.php` file defines the `Export` class, which serves as the controller responsible for generating and outputting bibliographic records in various citation formats.
+
+The `services/Search/SearchExport.php` implements the entry point, which serves as the controller responsible for generating and outputting bibliographic records in various citation formats. The Record view (`interface/themes/firebird/Record/view.tpl`) supplies a "Export citation file link that hits `/Search/SearchExport?handpicked=<id>&method=ris`, so the record id and desired format are passed as query parameters. 
+
+```
+<a download href="/Search/SearchExport?handpicked={$id|escape:"url"}&amp;method=ris" class="list-group-item list-group-item-action">
+   <i class="fa-solid fa-file-export" aria-hidden="true"></i>
+  <span>Export citation file</span>
+</a>
+```
+
+The same logic is exposed via cleaner URLs thanks to the `.htaccess` rewrite
+
+`RewriteRule   ^(Record)/([0-9]+)\.([^/]+)$ index.php?module=Search&action=SearchExport&handpicked=&method= [QSA,L]`, so 
+Record/000271011.ris, .json, .xml, .endnote, etc. all map to the same export action with their filename extension becoming the method value (.htaccess:53).
 
 Available citation formats (`services/Record/Export.php`):
 - **MARC** (original cataloging record)
@@ -343,40 +356,72 @@ Available citation formats (`services/Record/Export.php`):
 
 **How It Is Used**
 
-- **Routing**: The class is invoked by the application's main controller (`index.php`) when a user requests an export URL.
-- **URL Pattern**: `.../Record/<id>/Export?style=<format>`
+- **Routing**: `index.php`, the application's main controller, instantiates the requested service class whenever `module=Search` and `action=SearchExport` are set, then calls its `launch()` method; every export request—whether from the `UI link` or rewritten `/Record/*.method` URL—arrives through that same front controller hook.
+- **URL Pattern**: 
+* `.../Record/<id>/Export?style=<format>`
+* `.../Search/SearchExport?handpicked=<id>&method=<format>`
+* e.g.
+   http://localhost:8080/Search/SearchExport?handpicked=000332915&method=json
+   http://localhost:8080/Record/000332915.xml
+
 - **Rewrite Rule**: The `.htaccess` file rewrites this path to: `index.php?module=Record&action=Export&id=<id>`, so `index.php` instantiates the Export class (mapping the action "Export" to the class name) and calls its `launch()` method.
 - **Inheritance & Setup**: It extends the Record class (`services/Record/Record.php`). When instantiated, it inherits the 
 `Record` constructor, which automatically retrieves the bibliographic record from `Solr` using the `id` from the request. This setup populates `$this->record` (raw data) and `$this->marcRecord` (parsed MARC object) before the export logic runs.
 
 **How the Outputs Are Exposed**
 
-The class does not return data to the caller. Instead, it directly outputs content to the HTTP response and terminates execution. The 
-`launch()` method switches on the style GET parameter to determine the format:
+The class does not return data to the caller. Instead, it directly outputs content to the HTTP response and terminates execution. `SearchExport::launch()` builds the search backend client, handles the two export sources (`handpicked` IDs or a tagged `tempset`), honors RefWorks callbacks via rfref (`services/Search/SearchExport.php:70‑82`), and enforces the 150-result cap before selecting the method to run. If the method parameter does not name a callable export function, it serves a 403. The class relies on `service/Record/RecordUtils` and the active `SearchStructure` (blank when handpicked or tempset are provided) so every exported item runs through the same MARC-fetch pipeline.
 
-_**EndNote (?style=endnote)**_: 
+The `SearchExport::launch()` method switches on the style GET parameter to determine the format, instantiated with the parameter `method`.  
+Each citation style is driven by a method on `SearchExport: ris/endnote/rfFormat` call `genericRIS()/taggedRecord()` with their respective `YAML configs` so that the `MARC fields` are mapped to the appropriate `tagged` format, and they emit the matching `Content-Type` and `Content-disposition` headers before echoing each record. `SearchExport::taggedRecord()` uses the parsed configs to match MARC tags (special handling for TITLE, ID, RECORDURL, etc.), `_buildformatMap()/bestFormat()` decide preferred formats, and `_buildformatMap()` is populated from those YAML type maps.
 
-- Sets header: Content-type: application/x-inst-for-Scientific-info
-- Calls `endnoteRIS()` to generate and echo an RIS-formatted string (parsed from `conf/risexport.yaml`).
+_**EndNote (?method=endnote)**_: 
 
-_**RefWorks (?style=refworks)**_:
+- Sets header: `Content-type: application/x-endnote-refer; charset=UTF-8'` and `Content-disposition: attachment; filename=references.enw`
+- Calls `endnote()` to generate and echo an Endnote-formatted string (parsed from `conf/endnote.yaml`).
+- Example: 
+    * https://catalog.hathitrust.org/Search/SearchExport?handpicked=000332915&method=endnote
+    * https://catalog.hathitrust.org/Record/000271011.endnote
 
-- Acts as a proxy/redirect. 
-- It constructs a URL to refworks.com, sends a request using HTTP_Request2, and echos the response body directly to the user.
+_**Ris (?method=ris)**_: 
 
-_**MARC (?style=MARC)**_:
+- Sets header: `'Content-type: application/x-Research-Info-Systems; charset=UTF-8'` and `Content-disposition: attachment; filename=references.ris`
+- Calls `ris()` to generate and echo an RIS-formatted string (parsed from `conf/risexport.yaml`).
+- Example: 
+    * http://catalog.hathitrust.org/Search/SearchExport?handpicked=000332915&method=ris
+    * https://catalog.hathitrust.org/Record/000271011.ris
 
-- Simply echos request's internal full record string (`$this->record['fullrecord']`).
+_**RefWorks (?method=refworks)**_:
 
-_**RefWorks Tagged MARC (?style=REF)**_:
+- Sets header: `'Content-type: text/plain; charset=UTF-8'` and `Content-disposition: attachment; filename=references.rft`
+- Calls `refworks()` to generate and echo an Refwoks tagged formatted string (parsed from `conf/refworksFormatExport.yaml`).
+- Example: 
+    * http://catalog.hathitrust.org/Search/SearchExport?handpicked=000332915&method=rfFormat
+    * https://catalog.hathitrust.org/Record/000271011.rfFormat
 
-- Sets header: Content-type: text/plain; charset=UTF-8
-- Calls `refworksTaggedMarc()` to iterate through the MARC fields and echo them in a specific tagged format.
+_**MARC (?method=MARC)**_:
 
-_**RDF (?style=RDF / default)**_:
+- Sets header: `Content-type: text/html; charset=UTF-8`
+- Call marc() that simply echos request's internal full record string (`$this->record['fullrecord']`).
+- Example: 
+    * http://catalog.hathitrust.org/Search/SearchExport?handpicked=000332915&method=marc
+    * https://catalog.hathitrust.org/Record/000271011.marc
 
-- Sets header: Content-type: text/xml
-- Uses PHP's `XSLTProcessor` to transform the MARC XML using `services/Record/xsl/record-rdf.xsl` and echos the resulting XML.
+_**XML (?method=XML)**_:
+
+- Sets header: `Content-type: text/xml; charset=UTF-8`
+- Call xml() to generate the Marc record in XML format.
+- Example: 
+    * http://catalog.hathitrust.org/Search/SearchExport?handpicked=000332915&method=xml
+    * https://catalog.hathitrust.org/Record/000271011.xml
+
+_**JSON (?method=json)**_:
+
+- Sets header: `Content-type: application/json; charset=UTF-8`
+- Call json() to generate the Marc record in JSON format.
+- Example: 
+    * http://catalog.hathitrust.org/Search/SearchExport?handpicked=000332915&method=json
+    * https://catalog.hathitrust.org/Record/000271011.json
 
 **Business Rule:** Exports always available (bibliographic data is public)
 
