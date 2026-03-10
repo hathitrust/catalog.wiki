@@ -78,21 +78,17 @@
 
 #### Pattern: Action Class
 
-All controllers (`service/Record/Record.php` and `service/Search/Home.php`) extend base `Action` class (if it existed):
+All controllers (`service/Record/Record.php` and `service/Search/Home.php`) extend the base `Action` class. The base `Action` class is a `PEAR-derived` stub whose only method is an empty `launch()`; every service action is expected to override `launch` (or run its workflow on construction).
 
-```php
-class Home extends Action { // `Search/Home.php`
-    function setup() {
-        // Initialize dependencies
-    }
+`services/Record/Record.php` keeps the `action` inside the constructor instead of overriding `launch`, instantiating a record immediately normalizes the incoming `id/mergesearch` parameters (including redirects/404s or merged-item shortcuts), records the default tab, and wires `$interface` with session metadata and the configured search engine before pulling the MARC data. 
 
-    function launch() {
-        // Main entry point
-    }
+Once the raw record is retrieved, it is assigned to `Smarty`, decorated with `summary/link` data, similar records, subjects, legacy URLs, and the MDL flag so the templated view can render the “record” page without any further controller logic; helpers like `getEditions()` and `getLinkNums()` keep per-record enrichment localized.
 
-    // Additional methods for business logic
-}
-```
+`services/Search/Home.php` follows the more conventional action pattern: `launch()` calls `setup()` to build the `SearchStructure`, `session`, and the `Solr connection`, then decides whether module/action parameters are present. 
+
+- If so, it sets the page title and invokes search(); otherwise, it renders the static home page. 
+- `search()` acts as the main workflow: it primes `Smarty` with sort/search/session/facet metadata, enforces pagination limits, calls `newprocessSearch()` to run the backend query, handles no-results/error cases, enriches each hit with MARC/title/link data, caches the query in a cookie, and finally displays the list template after populating facet counts. 
+- The supporting methods `newprocessSearch()` and `getFacetCounts()` encapsulate the Solr call and facet aggregation so `search()` can remain a clean orchestration point.
 
 #### services/Search/
 
