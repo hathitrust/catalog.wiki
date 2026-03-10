@@ -395,12 +395,12 @@ Using the function `getMoreLikeThis` in `Solr.php` to build and run a Solr "more
 
 **Process**: 
 - Extracts representative fields from the record (title, authors, subjects, possibly isbn/issn or combined text) to use as the seed for similarity.
-- Build a Solr MLT / similarity request
-* Constructs Solr parameters such as mlt.fl (fields to compare), mlt.mintf, mlt.mindf, mlt.maxqt / rows, and possibly q or qf depending on whether it uses the MoreLikeThis handler or builds a manual similarity query.
+- Build a Solr query / similarity request
+* Constructs a Solr query manually by combining fields extracted from a record. Each field is assigned a specific weight, such as 75 for both the title and author, which influences their importance in the search. These fields are then combined using the OR operator to create an inclusive query. 
 * Escapes/quotes literal values (via quoteFilterValue) so user content or record text with \, " or ~ does not break the Lucene query.
 * Adds filters such as NOT ht_rightscode:"tombstone", NOT deleted:"true", and excludes the current id (e.g. -id:"000000123").
 
 **Output**:
-- Sends the request to Solr, receives JSON results, and maps each hit to a minimal record structure (id, score, title/snippet and possibly other fields).Often returns an array like ['record' => [ ...hit records... ], 'numFound' => N] so callers can use ['record'].
+- Sends the request to Solr, receives JSON results, and maps each hit to a minimal record structure (id, score, title/snippet and possibly other fields). Often returns an array like ['record' => [ ...hit records... ], 'numFound' => N] so callers can use ['record'].
 
 **Business Rule:** For the current record should a list of a Similar records retrieved from Solr.
