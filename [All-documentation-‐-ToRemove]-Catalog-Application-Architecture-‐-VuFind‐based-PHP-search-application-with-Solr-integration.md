@@ -772,8 +772,9 @@ The logic to display records is split between a base controller (`Record.php`), 
 
 - Every record view inherits from `Record.php`. The constructor performs the following data preparation for every request:
 
-    - **Record Retrieval**: Fetches the record from Solr using the ID or a "Merged Item Set" (if mergesearch is requested).
-         function `getRecord` that call the function `simplesearch` using the same logic explained in the session Search Components.
+    - **Record Retrieval**: Fetches the record from Solr using the ID or a "Merged Item Set" (if `mergesearch`  is requested).
+         - function `getRecord` that call the function `simplesearch` using the same logic explained in the session Search Components.
+         - Within `Record.php`, the constructor checks for `$_REQUEST['mergesearch']` to provide data to the `MergedItemSet` class, located in `sys/MergedItemSet.php`. This class acts as a lightweight coordinator that allows the catalog to treat multiple search criteria as a single merged result set, such as displaying combined records for a specific OCLC number. It constructs a Solr query that joins all search conditions with `OR`, requesting all matching records in one go. The `MergedItemSet` then presents a list of merged records, aiming to show aggregated holdings or metadata for the specified OCLC or similar identifier. In this process, all results containing the OCLC or other identifier in an identifier field should be retrieved. However, without inspecting the MARC records, it's difficult to confirm whether each record has the exact OCN value or if the value appears as part of another identifier.
     - **Redirects**: If the record has only 1 item and the request comes from OCLC, it automatically redirects the user to the handle URL.
     - **Basic Metadata**:
          - **Format/Language**: Extracted directly from Solr fields (format, language).
