@@ -40,11 +40,36 @@
 plus analogous clauses on series, series2, and the other title subfields. All are `OR’ed` together before applying any additional boolean connectors. 
 
 **Input: Star Wars**
-Token array becomes ["Star", "Wars"], so `onephrase = "Star Wars"`, `and = Star AND Wars`, `or = Star OR Wars`, `asis = Star Wars`, `compressed = StarWars`, `exactmatcher = starwars`, `emstartswith = starwars*`. 
-Title clauses reuse these new values, e.g., `title_ab:(starwars)^25000, titleProper:(starwars*)^8000, titleProper:("Star Wars")^1200, title:(Star AND Wars)^30`, etc., so field boosts still apply even though there are no explicit connectors in the input. 
+* `tokenizeInput()` token array becomes ["Star", "Wars"], 
+
+* **Transform values**: 
+
+      * `onephrase = "Star Wars"`, 
+      * `and = Star AND Wars`, 
+      * `or = Star OR Wars`, 
+      * `asis = Star Wars`, 
+      * `compressed = StarWars`, 
+      * `exactmatcher = starwars`, 
+      * `emstartswith = starwars*`. 
+
+**Title-search clauses (subset shown)**: 
+      * `title_ab:(starwars)^25000, 
+      * titleProper:(starwars*)^8000, 
+      * titleProper:("Star Wars")^1200, 
+      * title:(Star AND Wars)^30`, etc., so field boosts still apply even though there are no explicit connectors in the input. 
 
 **Input: "Quantum Leap"**
-Quoted phrase stays intact, so tokenizeInput() produces [""Quantum Leap""] (quotes are stripped before wrapping), yielding onephrase = "Quantum Leap", and = "Quantum Leap", or = "Quantum Leap", asis = "Quantum Leap", compressed = "QuantumLeap", exactmatcher = quantumleap, emstartswith = quantumleap*. 
+* `tokenizeInput()` **Quoted phrase stays intact**, so tokenizeInput() produces [""Quantum Leap""] (quotes are stripped before wrapping), * 
+
+**Transform values**: 
+
+      * onephrase = "Quantum Leap", 
+      * and = "Quantum Leap", 
+      * or = "Quantum Leap", 
+      * asis = "Quantum Leap", 
+      * compressed = "QuantumLeap", 
+      * exactmatcher = quantumleap, 
+      * emstartswith = quantumleap*. 
 The title clauses mirror the quoted phrase for phrase-friendly transformations (onephrase and and) while still pushing down the normalized string into the exactmatcher fields, so you get both phrase matches and raw string matches in the same weighted query. 
 
 Next Steps
