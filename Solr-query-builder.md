@@ -18,7 +18,9 @@
 **Input**: `Apple AND Orange`
 
 * `tokenizeInput()` treats `AND` as a connector, so the token array is `["Apple AND Orange"]`.
+
 * **Transform values**: 
+
       * `onephrase = "Apple AND Orange"`, 
       * `and = "Apple AND Orange"`, 
       * `or = "Apple AND Orange"`, 
@@ -71,6 +73,29 @@ plus analogous clauses on series, series2, and the other title subfields. All ar
       * exactmatcher = quantumleap, 
       * emstartswith = quantumleap*. 
 The title clauses mirror the quoted phrase for phrase-friendly transformations (onephrase and and) while still pushing down the normalized string into the exactmatcher fields, so you get both phrase matches and raw string matches in the same weighted query. 
+
+**Input: machine learning~3**
+* `tokenizeInput()` token array becomes  ["machine","learning~3"],  ["\"machine learning\"~3"]
+
+* **Transform values**: 
+
+
+----- Tokenized Search ------: ["charles","dickens OR \"weekly\""]
+
+----- Raw Search ------: "(title_ab:(charlesdickensorweekly)^25000 OR title_a:(charlesdickensorweekly)^15000 OR titleProper:(charlesdickensorweekly*)^8000 OR titleProper:(\"charles dickens OR weekly\")^1200 OR titleProper:(charles AND dickens OR \"weekly\")^120 OR title_topProper:(\"charles dickens OR weekly\")^600 OR title_topProper:(charles AND dickens OR \"weekly\")^60 OR title_restProper:(\"charles dickens OR weekly\")^400 OR title_restProper:(charles AND dickens OR \"weekly\")^40 OR series:(\"charles dickens OR weekly\")^500 OR series:(charles AND dickens OR \"weekly\")^50 OR series2:(\"charles dickens OR weekly\")^500 OR series2:(charles AND dickens OR \"weekly\")^50 OR title:(charles AND dickens OR \"weekly\")^30 OR title_top:(charles AND dickens OR \"weekly\")^20 OR title_rest:(charles AND dickens OR \"weekly\")^1)"
+
+* docker compose run vufind php PrintSolrQuery.php 'heart AND cardiac' title
+----- Tokenized Search ------: ["heart AND cardiac"]----- Raw Search ------: "(title_ab:(heartandcardiac)^25000 OR title_a:(heartandcardiac)^15000 OR titleProper:(heartandcardiac*)^8000 OR titleProper:(\"heart AND cardiac\")^1200 OR titleProper:(heart AND cardiac)^120 OR title_topProper:(\"heart AND cardiac\")^600 OR title_topProper:(heart AND cardiac)^60 OR title_restProper:(\"heart AND cardiac\")^400 OR title_restProper:(heart AND cardiac)^40 OR series:(\"heart AND cardiac\")^500 OR series:(heart AND cardiac)^50 OR series2:(\"heart AND cardiac\")^500 OR series2:(heart AND cardiac)^50 OR title:(heart AND cardiac)^30 OR title_top:(heart AND cardiac)^20 OR title_rest:(heart AND cardiac)^1)"
+
+* heart -cardiac
+----- Tokenized Search ------: ["heart","-cardiac"]----- Raw Search ------: "(title_ab:(heartcardiac)^25000 OR title_a:(heartcardiac)^15000 OR titleProper:(heartcardiac*)^8000 OR titleProper:(\"heart -cardiac\")^1200 OR titleProper:(heart AND -cardiac)^120 OR title_topProper:(\"heart -cardiac\")^600 OR title_topProper:(heart AND -cardiac)^60 OR title_restProper:(\"heart -cardiac\")^400 OR title_restProper:(heart AND -cardiac)^40 OR series:(\"heart -cardiac\")^500 OR series:(heart AND -cardiac)^50 OR series2:(\"heart -cardiac\")^500 OR series2:(heart AND -cardiac)^50 OR title:(heart AND -cardiac)^30 OR title_top:(heart AND -cardiac)^20 OR title_rest:(heart AND -cardiac)^1)"
+
+* (heart OR cardiac) AND surgery
+----- Tokenized Search ------: ["(heart OR cardiac) AND surgery"]----- Raw Search ------: "(title_ab:(heartorcardiacandsurgery)^25000 OR title_a:(heartorcardiacandsurgery)^15000 OR titleProper:(heartorcardiacandsurgery*)^8000 OR titleProper:(\"heart OR cardiac AND surgery\")^1200 OR titleProper:(heart OR cardiac AND surgery)^120 OR title_topProper:(\"heart OR cardiac AND surgery\")^600 OR title_topProper:(heart OR cardiac AND surgery)^60 OR title_restProper:(\"heart OR cardiac AND surgery\")^400 OR title_restProper:(heart OR cardiac AND surgery)^40 OR series:(\"heart OR cardiac AND surgery\")^500 OR series:(heart OR cardiac AND surgery)^50 OR series2:(\"heart OR cardiac AND surgery\")^500 OR series2:(heart OR cardiac AND surgery)^50 OR title:(heart OR cardiac AND surgery)^30 OR title_top:(heart OR cardiac AND surgery)^20 OR title_rest:(heart OR cardiac AND surgery)^1)"
+
+* optim*
+
+----- Tokenized Search ------: ["optim*"]----- Raw Search ------: "(title_ab:(optim*)^25000 OR title_a:(optim*)^15000 OR titleProper:(optim**)^8000 OR titleProper:(\"optim*\")^1200 OR titleProper:(optim*)^120 OR title_topProper:(\"optim*\")^600 OR title_topProper:(optim*)^60 OR title_restProper:(\"optim*\")^400 OR title_restProper:(optim*)^40 OR series:(\"optim*\")^500 OR series:(optim*)^50 OR series2:(\"optim*\")^500 OR series2:(optim*)^50 OR title:(optim*)^30 OR title_top:(optim*)^20 OR title_rest:(optim*)^1)"
 
 Next Steps
 Capture this mapping (pipeline → sample values → title field clauses) in whichever internal doc you prefer so every person inspecting catalog searches can trace from the user input to the Solr clause.
