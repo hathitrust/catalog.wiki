@@ -37,10 +37,10 @@ In order of appearance in `.htaccess`, they are:
    - The public documentation calls this the "**Simple, single-identifier API**"
  - **type/Query**
    - implies brevity `brief`
-   - FIXME: warnings in https://catalog.hathitrust.org/api/volumes/htid/mdp.39015004074095.json
+   - e.g. https://catalog.hathitrust.org/api/volumes/htid/mdp.39015004074095.json
  - **query_field/query_value.t**
    - implies brevity `brief`
-   - FIXME: warnings in https://catalog.hathitrust.org/api/volumes/json/htid:mdp.39015004074095
+   - e.g. https://catalog.hathitrust.org/api/volumes/json/htid:mdp.39015004074095
   
 
 ## Valid Query Fields
