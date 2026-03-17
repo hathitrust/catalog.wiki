@@ -177,14 +177,16 @@ $htstatus = new HTStatus();
   "displayName": "user_name",
   "affiliation": "member",
   "institution_name": "Member Institution Name",
-  "u": "user_name@ins_code.edu",
-  "r": ["role1", "role2"],
+  "u": true/false,
+  "r": ["role1"], // e.g. a role could be "r":{"resourceSharing":false}
   "x": 0,  // emergency access flag
   "providerName": "Member Institution Name",
   "mapped_institution_code": "ins_code"
 }
 ```
+* `u` should be a boolean indicating whether the user has an elevated role enabled. Let’s say I’m a user with a resource-sharing role. When I first log in, that role is available but not activated, so `u` is `false`. When I switch my role to Resource Sharing, `u` becomes `true`.
 
+* `r` has some similar information about roles. If I log in but haven’t activated my role, then it looks like `"r":{"resourceSharing":false}`, and when I switch roles, that changes to `true`. This object never contains more than one role because a user can only have one role at a time (for now).
 ---
 
 ### Phase 7: System Availability Check --- **To Fix**: if we were to set System.available = false in the config, it would just be an error because there is no "unavailable.tpl" in the repository
